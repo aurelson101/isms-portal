@@ -34,6 +34,7 @@ for (const width of [390, 1440]) {
     const document = {
       id: "document",
       status: "PUBLISHED",
+      updatedAt: "2026-01-01T00:00:00.000Z",
       externalUrl: "https://example.com/old",
       space,
       metadata: { Reference: "POL-001" } as Record<string, string>,
@@ -42,6 +43,7 @@ for (const width of [390, 1440]) {
     };
     const saved: Record<string, unknown>[] = [];
     const savedLinks: string[] = [];
+    let rejectFirstLink = true;
     await page.route("**/api/**", async (route) => {
       const request = route.request(),
         { pathname } = new URL(request.url());
@@ -61,11 +63,31 @@ for (const width of [390, 1440]) {
       if (pathname === "/api/documents/document/metadata") {
         const body = request.postDataJSON();
         saved.push(body);
+        if (body.expectedUpdatedAt !== document.updatedAt)
+          return route.fulfill({
+            status: 409,
+            json: { message: "Document changed" },
+          });
         document.metadata = body.metadata;
-        return route.fulfill({ json: document.translations[0] });
+        document.updatedAt = new Date(
+          Date.parse(document.updatedAt) + 1000,
+        ).toISOString();
+        return route.fulfill({
+          json: {
+            ...document.translations[0],
+            documentUpdatedAt: document.updatedAt,
+          },
+        });
       }
       if (pathname === "/api/documents/document/external-link") {
         const body = request.postDataJSON();
+        if (rejectFirstLink) {
+          rejectFirstLink = false;
+          return route.fulfill({
+            status: 400,
+            json: { message: "Link rejected" },
+          });
+        }
         savedLinks.push(body.url);
         document.externalUrl = body.url;
         return route.fulfill({ json: { externalUrl: body.url } });
@@ -108,7 +130,10 @@ for (const width of [390, 1440]) {
       .getByRole("textbox", { name: "Owner", exact: true })
       .fill("Quality");
     await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(form).toBeVisible();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toHaveCount(0);
+    expect(saved[1].expectedUpdatedAt).toBe("2026-01-01T00:00:01.000Z");
     expect(savedLinks).toEqual(["https://example.com/new"]);
     expect(saved[0].metadata).toEqual({
       Reference: "POL-002",
@@ -123,7 +148,7 @@ for (const width of [390, 1440]) {
       .click();
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toHaveCount(0);
-    expect(saved[1].metadata).toEqual({ Reference: "POL-002" });
+    expect(saved[2].metadata).toEqual({ Reference: "POL-002" });
     await page.locator(".document-actions button").first().click();
     await form
       .getByRole("combobox", { name: "Metadata template", exact: true })
@@ -152,7 +177,7 @@ for (const width of [390, 1440]) {
       .fill("Pending field value");
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toBeVisible();
-    expect(saved).toHaveLength(2);
+    expect(saved).toHaveLength(3);
     await form
       .getByRole("combobox", { name: "Field name", exact: true })
       .press("Enter");
@@ -162,13 +187,13 @@ for (const width of [390, 1440]) {
     await expect(
       form.getByRole("textbox", { name: "Process", exact: true }),
     ).toHaveValue("Pending field value");
-    expect(saved).toHaveLength(2);
+    expect(saved).toHaveLength(3);
     await form
       .getByRole("button", { name: "Delete Process", exact: true })
       .click();
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toHaveCount(0);
-    expect(saved[2].metadata).toEqual({
+    expect(saved[3].metadata).toEqual({
       Reference: "POL-002",
       "ged.documentType": "procedure",
       "ged.owner": "Quality",

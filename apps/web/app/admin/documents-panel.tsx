@@ -94,6 +94,7 @@ export function DocumentsPanel({
   );
   const [savingMetadata, setSavingMetadata] = useState(false);
   const metadataInFlight = useRef(false);
+  const metadataUpdatedAt = useRef<string | undefined>(undefined);
   const [metadataSaved, setMetadataSaved] = useState(false);
   const uploadInFlight = useRef(false);
   const uploadRetry = useRef<UploadAttempt | null>(null);
@@ -634,13 +635,15 @@ export function DocumentsPanel({
             setMetadataSaved(false);
             setSavingMetadata(true);
             try {
-              await api(
+              const result = await api<{ documentUpdatedAt?: string }>(
                 `/api/documents/${editingMetadataDocument.id}/metadata`,
                 {
                   method: "PUT",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
-                    expectedUpdatedAt: editingMetadataDocument.updatedAt,
+                    expectedUpdatedAt:
+                      metadataUpdatedAt.current ||
+                      editingMetadataDocument.updatedAt,
                     locale: editedLocale,
                     versionId: latestVersion(editingMetadataDocument)?.id,
                     title: editedTitle.trim(),
@@ -653,6 +656,7 @@ export function DocumentsPanel({
                   }),
                 },
               );
+              metadataUpdatedAt.current = result.documentUpdatedAt;
               if (externalUrl !== (editingMetadataDocument.externalUrl || "")) {
                 await api(
                   `/api/documents/${editingMetadataDocument.id}/external-link`,
@@ -949,6 +953,7 @@ export function DocumentsPanel({
                       className="document-action"
                       onClick={() => {
                         setMetadataSaved(false);
+                        metadataUpdatedAt.current = undefined;
                         setEditingMetadataDocument(document);
                         setEditedMetadata(document.metadata || {});
                         setEditedCategoryId(document.category?.id || "");

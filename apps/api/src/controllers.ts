@@ -1508,6 +1508,9 @@ export class DocumentsController {
       document.externalUrl && document._count.versions === 0,
     );
     let removedLinkLanguages = 0;
+    const documentUpdatedAt = new Date(
+      Math.max(Date.now(), document.updatedAt.getTime() + 1),
+    );
     const translation = await this.prisma.$transaction(async (tx) => {
       const metadata =
         body.metadata !== undefined
@@ -1522,9 +1525,7 @@ export class DocumentsController {
             : document.updatedAt,
         },
         data: {
-          updatedAt: new Date(
-            Math.max(Date.now(), document.updatedAt.getTime() + 1),
-          ),
+          updatedAt: documentUpdatedAt,
           ...(categoryChanged ? { categoryId: body.categoryId || null } : {}),
           ...(metadata !== undefined ? { metadata } : {}),
         },
@@ -1576,7 +1577,7 @@ export class DocumentsController {
         ...(customFieldsChanged ? { metadataFields: fieldChanges } : {}),
       },
     );
-    return translation;
+    return { ...translation, documentUpdatedAt };
   }
 
   @Get(":id/categories")

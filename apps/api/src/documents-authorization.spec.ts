@@ -677,12 +677,15 @@ describe("DocumentsController ACL scoping", () => {
       .mockResolvedValueOnce(null);
     can.mockResolvedValue(true);
 
-    await controller.updateMetadata(request, "doc-1", {
+    const result = await controller.updateMetadata(request, "doc-1", {
       locale: "en",
       versionId: "version-1",
       title: "Guide",
     });
 
+    expect(result.documentUpdatedAt).toEqual(
+      updateManyDocuments.mock.calls[0][0].data.updatedAt,
+    );
     expect(updateVersion).toHaveBeenCalledWith({
       where: { id: "version-1" },
       data: { locale: "en" },
