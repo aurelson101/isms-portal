@@ -34,12 +34,14 @@ for (const width of [390, 1440]) {
     const document = {
       id: "document",
       status: "PUBLISHED",
+      externalUrl: "https://example.com/old",
       space,
       metadata: { Reference: "POL-001" } as Record<string, string>,
       translations: [{ locale: "en", title: "Policy", description: "" }],
       versions: [{ id: "version", locale: "en", version: 1 }],
     };
     const saved: Record<string, unknown>[] = [];
+    const savedLinks: string[] = [];
     await page.route("**/api/**", async (route) => {
       const request = route.request(),
         { pathname } = new URL(request.url());
@@ -62,6 +64,12 @@ for (const width of [390, 1440]) {
         document.metadata = body.metadata;
         return route.fulfill({ json: document.translations[0] });
       }
+      if (pathname === "/api/documents/document/external-link") {
+        const body = request.postDataJSON();
+        savedLinks.push(body.url);
+        document.externalUrl = body.url;
+        return route.fulfill({ json: { externalUrl: body.url } });
+      }
       if (pathname === "/api/admin/audit")
         return route.fulfill({ json: { items: [] } });
       if (pathname === "/api/admin/dashboard")
@@ -81,6 +89,9 @@ for (const width of [390, 1440]) {
     await page.locator(".document-actions button").first().click();
     const form = page.locator("#document-metadata-form");
     await form
+      .locator('input[name="externalUrl"]')
+      .fill("https://example.com/new");
+    await form
       .getByRole("textbox", { name: "Reference", exact: true })
       .fill("POL-002");
     await form
@@ -98,6 +109,7 @@ for (const width of [390, 1440]) {
       .fill("Quality");
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toHaveCount(0);
+    expect(savedLinks).toEqual(["https://example.com/new"]);
     expect(saved[0].metadata).toEqual({
       Reference: "POL-002",
       Owner: "Quality",

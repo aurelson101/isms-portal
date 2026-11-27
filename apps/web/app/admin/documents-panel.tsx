@@ -628,6 +628,9 @@ export function DocumentsPanel({
             event.preventDefault();
             if (metadataInFlight.current) return;
             metadataInFlight.current = true;
+            const externalUrl = String(
+              new FormData(event.currentTarget).get("externalUrl") || "",
+            ).trim();
             setMetadataSaved(false);
             setSavingMetadata(true);
             try {
@@ -650,6 +653,16 @@ export function DocumentsPanel({
                   }),
                 },
               );
+              if (externalUrl !== (editingMetadataDocument.externalUrl || "")) {
+                await api(
+                  `/api/documents/${editingMetadataDocument.id}/external-link`,
+                  {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url: externalUrl || null }),
+                  },
+                );
+              }
               await loadDocuments();
               setEditingMetadataDocument(null);
               setMetadataSaved(true);
