@@ -18,8 +18,12 @@ import {
   type PdfZoom,
 } from "./pdf-progress";
 import { copyDocumentLink, documentShareUrl } from "./document-share";
-import { DocumentSearchForm } from "./document-management";
 import {
+  DocumentSearchFields,
+  readDocumentSearchFields,
+} from "./document-management";
+import {
+  documentLabel,
   metadataFilterKeys,
   readMetadataFilters,
   type MetadataFilters,
@@ -814,6 +818,7 @@ export function Portal({
     getCachedPortalIdentity<Identity>(),
   );
   const [query, setQuery] = useState("");
+  const [searchOptionsOpen, setSearchOptionsOpen] = useState(false);
   const [category, setCategory] = useState("");
   const [space, setSpace] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -2244,14 +2249,14 @@ export function Portal({
         </p>
         {!reportsMode && (
           <form
-            className="search"
             onSubmit={(event) => {
               event.preventDefault();
+              const filters = readDocumentSearchFields(
+                new FormData(event.currentTarget),
+              );
+              const parameters = new URLSearchParams(filters);
+              if (query.trim()) parameters.set("q", query.trim());
               if (explorerMode) {
-                const parameters = new URLSearchParams();
-                for (const [key, value] of Object.entries(metadataSearch))
-                  if (value) parameters.set(key, value);
-                if (query.trim()) parameters.set("q", query.trim());
                 if (space) parameters.set("space", space);
                 if (category) parameters.set("categoryId", category);
                 if (documentSort === "popular") {
@@ -2268,49 +2273,81 @@ export function Portal({
                   "",
                   `/explorer${parameters.size ? `?${parameters}` : ""}`,
                 );
-                void loadDocuments();
+                setSearchOptionsOpen(false);
+                setPage(1);
+                if (
+                  page === 1 &&
+                  JSON.stringify(filters) === JSON.stringify(metadataSearch)
+                )
+                  void loadDocuments();
+                else setMetadataSearch(filters);
               } else {
                 window.location.assign(
-                  `/explorer?q=${encodeURIComponent(query.trim())}`,
+                  `/explorer${parameters.size ? `?${parameters}` : ""}`,
                 );
               }
             }}
           >
-            <span>
-              <Icon name="search" />
-            </span>
-            <input
-              ref={searchInputRef}
-              value={query}
-              onChange={(event) => {
-                const value = event.target.value;
-                setQuery(value);
-                setPage(1);
-                if (value.trim()) {
-                  setCategory("");
-                  setSpace("");
-                }
-              }}
-              placeholder={t.search}
-              aria-label={t.search}
-            />
-            {query && (
-              <button
-                className="search-clear"
-                aria-label={t.clearSearch}
-                title={t.clearSearch}
-                type="button"
-                onClick={() => {
-                  setQuery("");
+            <div className="search">
+              <span>
+                <Icon name="search" />
+              </span>
+              <input
+                ref={searchInputRef}
+                value={query}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setQuery(value);
                   setPage(1);
                 }}
+                placeholder={t.search}
+                aria-label={t.search}
+              />
+              {query && (
+                <button
+                  className="search-clear"
+                  aria-label={t.clearSearch}
+                  title={t.clearSearch}
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setPage(1);
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+              <button
+                className="search-options-toggle"
+                type="button"
+                aria-expanded={searchOptionsOpen}
+                aria-controls="document-search-options"
+                onClick={() => setSearchOptionsOpen((open) => !open)}
               >
-                <Icon name="close" />
+                {translate(locale, "Filtres", "Filters")}
+                {Object.keys(metadataSearch).length > 0 &&
+                  ` (${Object.keys(metadataSearch).length})`}
               </button>
-            )}
-            <button aria-label={t.search} type="submit">
-              <Icon name="search" />
-            </button>
+              <button aria-label={t.search} type="submit">
+                <Icon name="search" />
+              </button>
+            </div>
+            <div
+              id="document-search-options"
+              className="document-management document-management-grid"
+              hidden={!searchOptionsOpen}
+            >
+              <DocumentSearchFields
+                key={JSON.stringify(metadataSearch)}
+                locale={locale}
+                value={metadataSearch}
+              />
+              <div className="button-row">
+                <button className="primary" type="submit">
+                  {translate(locale, "Appliquer les filtres", "Apply filters")}
+                </button>
+              </div>
+            </div>
           </form>
         )}
         {explorerMode && (query || space || category || favoritesOnly) && (
@@ -2712,27 +2749,6 @@ export function Portal({
                     </div>
                   </div>
                 </section>
-                <DocumentSearchForm
-                  locale={locale}
-                  value={metadataSearch}
-                  onApply={(value) => {
-                    setMetadataSearch(value);
-                    setPage(1);
-                    const parameters = new URLSearchParams(
-                      window.location.search,
-                    );
-                    for (const key of metadataFilterKeys) {
-                      if (value[key]) parameters.set(key, value[key]!);
-                      else parameters.delete(key);
-                    }
-                    parameters.delete("page");
-                    window.history.replaceState(
-                      null,
-                      "",
-                      `/explorer?${parameters}`,
-                    );
-                  }}
-                />
                 {(query ||
                   category ||
                   space ||
@@ -2798,6 +2814,29 @@ export function Portal({
                         <span aria-hidden="true">×</span>
                       </button>
                     )}
+                    {metadataFilterKeys.map((key) => {
+                      const value = metadataSearch[key];
+                      if (!value) return null;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            const next = { ...metadataSearch };
+                            delete next[key];
+                            setMetadataSearch(next);
+                            setPage(1);
+                            const url = new URL(window.location.href);
+                            url.searchParams.delete(key);
+                            url.searchParams.delete("page");
+                            window.history.replaceState(null, "", url);
+                          }}
+                        >
+                          {documentLabel(locale, key)}: {value}{" "}
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      );
+                    })}
                     {documentSort !== "recent" && (
                       <button
                         type="button"
@@ -4617,7 +4656,9 @@ export function Portal({
                     },
                   );
                   if (!linkResponse.ok) {
-                    setActionError(await responseMessage(linkResponse, t.error));
+                    setActionError(
+                      await responseMessage(linkResponse, t.error),
+                    );
                     return;
                   }
                 }

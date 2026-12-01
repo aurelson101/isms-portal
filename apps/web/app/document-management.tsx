@@ -28,6 +28,67 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
   return response.json();
 }
 
+export function readDocumentSearchFields(data: FormData): MetadataFilters {
+  return Object.fromEntries(
+    metadataFilterKeys
+      .map((key) => [key, String(data.get(key) || "").trim()])
+      .filter(([, value]) => value),
+  );
+}
+
+export function DocumentSearchFields({
+  locale,
+  value,
+}: {
+  locale: Locale;
+  value: MetadataFilters;
+}) {
+  return (
+    <>
+      {metadataFilterKeys.map((key) => (
+        <label key={key}>
+          {documentLabel(locale, key)}
+          {key === "documentType" ? (
+            <select name={key} defaultValue={value[key] || ""}>
+              <option value="">{documentLabel(locale, "all")}</option>
+              {["policy", "procedure", "guide", "evidence", "record"].map(
+                (type) => (
+                  <option key={type} value={type}>
+                    {translate(
+                      locale,
+                      {
+                        policy: "Politique",
+                        procedure: "Procédure",
+                        guide: "Guide",
+                        evidence: "Preuve",
+                        record: "Enregistrement",
+                      }[type]!,
+                      {
+                        policy: "Policy",
+                        procedure: "Procedure",
+                        guide: "Guide",
+                        evidence: "Evidence",
+                        record: "Record",
+                      }[type]!,
+                    )}
+                  </option>
+                ),
+              )}
+            </select>
+          ) : (
+            <input
+              name={key}
+              type={key.startsWith("review") ? "date" : "search"}
+              maxLength={200}
+              defaultValue={value[key] || ""}
+            />
+          )}
+        </label>
+      ))}
+    </>
+  );
+}
+
 export function DocumentSearchForm({
   locale,
   value,
@@ -45,56 +106,10 @@ export function DocumentSearchForm({
         className="document-management-grid"
         onSubmit={(event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          onApply(
-            Object.fromEntries(
-              metadataFilterKeys
-                .map((key) => [key, String(data.get(key) || "").trim()])
-                .filter(([, item]) => item),
-            ),
-          );
+          onApply(readDocumentSearchFields(new FormData(event.currentTarget)));
         }}
       >
-        {metadataFilterKeys.map((key) => (
-          <label key={key}>
-            {documentLabel(locale, key)}
-            {key === "documentType" ? (
-              <select name={key} defaultValue={value[key] || ""}>
-                <option value="">{documentLabel(locale, "all")}</option>
-                {["policy", "procedure", "guide", "evidence", "record"].map(
-                  (type) => (
-                    <option key={type} value={type}>
-                      {translate(
-                        locale,
-                        {
-                          policy: "Politique",
-                          procedure: "Procédure",
-                          guide: "Guide",
-                          evidence: "Preuve",
-                          record: "Enregistrement",
-                        }[type]!,
-                        {
-                          policy: "Policy",
-                          procedure: "Procedure",
-                          guide: "Guide",
-                          evidence: "Evidence",
-                          record: "Record",
-                        }[type]!,
-                      )}
-                    </option>
-                  ),
-                )}
-              </select>
-            ) : (
-              <input
-                name={key}
-                type={key.startsWith("review") ? "date" : "search"}
-                maxLength={200}
-                defaultValue={value[key] || ""}
-              />
-            )}
-          </label>
-        ))}
+        <DocumentSearchFields locale={locale} value={value} />
         <div className="button-row">
           <button className="primary">{documentLabel(locale, "apply")}</button>
           <button type="button" onClick={() => onApply({})}>

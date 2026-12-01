@@ -620,6 +620,7 @@ h1 {
   padding: 0 18px;
 }
 .search input {
+  min-width: 0;
   border: 0;
   outline: 0;
   flex: 1;
@@ -7998,4 +7999,19 @@ svg {
 }
 .sensitive-share {
   margin: 12px 0;
+}
+
+#document-search-options[hidden] {
+  display: none;
+}
+
+.search .search-options-toggle {
+  width: auto;
+  padding-inline: clamp(6px, 1.4vw, 16px);
+  border-inline-start: 1px solid #cad5e5;
+  border-radius: 0;
+  background: transparent;
+  color: #09386c;
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
