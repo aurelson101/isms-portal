@@ -95,11 +95,15 @@ describe("optional GED metadata management", () => {
   it("builds AND filters without overwriting category ACL predicates", () => {
     const filters = metadataWhere({
       owner: "Alice",
+      theme: "Achats",
       reference: "SEC",
       reviewFrom: "2026-01-01",
       reviewTo: "2026-12-31",
     });
-    expect(filters).toHaveLength(4);
+    expect(filters).toHaveLength(5);
+    expect(filters).toContainEqual({
+      metadata: { path: ["ged.theme"], string_contains: "Achats" },
+    });
     expect(filters[0]).toEqual({
       metadata: { path: ["ged.reference"], string_contains: "SEC" },
     });

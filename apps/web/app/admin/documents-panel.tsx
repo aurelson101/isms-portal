@@ -24,6 +24,7 @@ import {
   DocumentSearchForm,
 } from "../document-management";
 import {
+  metadataFilterKeys,
   readMetadataFilters,
   type MetadataFilters,
 } from "../document-management-copy";
@@ -150,14 +151,7 @@ export function DocumentsPanel({
   useEffect(() => {
     if (!viewReady) return;
     const url = new URL(window.location.href);
-    for (const key of [
-      "reference",
-      "owner",
-      "documentType",
-      "keywords",
-      "reviewFrom",
-      "reviewTo",
-    ] as const) {
+    for (const key of metadataFilterKeys) {
       if (metadataSearch[key]) url.searchParams.set(key, metadataSearch[key]!);
       else url.searchParams.delete(key);
     }

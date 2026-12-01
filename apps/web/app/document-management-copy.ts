@@ -22,6 +22,7 @@ const text = {
     "Tipo de documento",
     "Typ dokumentu",
   ],
+  theme: ["Thème", "Theme", "Tema", "Téma"],
   keywords: ["Mots-clés", "Keywords", "Palabras clave", "Kľúčové slová"],
   reviewFrom: [
     "Échéance à partir du",
@@ -207,6 +208,7 @@ export const metadataFilterKeys = [
   "owner",
   "documentType",
   "keywords",
+  "theme",
   "reviewFrom",
   "reviewTo",
 ] as const;

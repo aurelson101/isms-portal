@@ -42,6 +42,13 @@ const standardFields = [
     aliases: ["Vlastník"],
   },
   {
+    key: "ged.theme",
+    fr: "Thème",
+    en: "Theme",
+    type: "text",
+    aliases: ["Tema", "Téma"],
+  },
+  {
     key: "ged.keywords",
     fr: "Mots-clés",
     en: "Keywords",
@@ -127,7 +134,10 @@ export function CustomMetadataFields({
         ].some((alias) => normalized(alias) === normalized(key)),
       ),
   );
-  const key = name.trim();
+  const themeLabels = ["Thème", "Theme", "Tema", "Téma"];
+  const key = themeLabels.some((label) => normalized(label) === normalized(name))
+    ? "ged.theme"
+    : name.trim();
   const pendingMessage = t(
     "Cliquez sur Ajouter pour valider le champ, ou effacez les saisies avant d’enregistrer.",
     "Click Add to confirm the field, or clear the inputs before saving.",
@@ -299,6 +309,7 @@ export function CustomMetadataFields({
           t("Référence", "Reference"),
           t("Responsable", "Owner"),
           t("Mots-clés", "Keywords"),
+          t("Thème", "Theme"),
         ].map((label) => (
           <option key={label} value={label} />
         ))}

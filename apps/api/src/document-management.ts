@@ -37,6 +37,7 @@ const documentFilterKeys = [
   "owner",
   "documentType",
   "keywords",
+  "theme",
   "reviewFrom",
   "reviewTo",
 ] as const;
@@ -107,7 +108,7 @@ export async function resolvedMetadataWhere(
 ): Promise<Prisma.DocumentWhereInput[]> {
   // Validate every criterion before querying. Dates and document types retain exact semantics.
   metadataWhere(filters);
-  const textKeys = ["reference", "owner", "keywords"] as const;
+  const textKeys = ["reference", "owner", "keywords", "theme"] as const;
   const clauses = textKeys
     .filter((key) => !!filters[key])
     .map((key) => {

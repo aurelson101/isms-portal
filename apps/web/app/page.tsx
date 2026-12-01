@@ -20,6 +20,7 @@ import {
 import { copyDocumentLink, documentShareUrl } from "./document-share";
 import { DocumentSearchForm } from "./document-management";
 import {
+  metadataFilterKeys,
   readMetadataFilters,
   type MetadataFilters,
 } from "./document-management-copy";
@@ -2720,14 +2721,7 @@ export function Portal({
                     const parameters = new URLSearchParams(
                       window.location.search,
                     );
-                    for (const key of [
-                      "reference",
-                      "owner",
-                      "documentType",
-                      "keywords",
-                      "reviewFrom",
-                      "reviewTo",
-                    ] as const) {
+                    for (const key of metadataFilterKeys) {
                       if (value[key]) parameters.set(key, value[key]!);
                       else parameters.delete(key);
                     }
