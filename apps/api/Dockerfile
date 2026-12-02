@@ -16,10 +16,11 @@ FROM node:22.23.4-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc6
 ENV NODE_ENV=production
 WORKDIR /app
 # poppler-utils + tesseract: OCR of scanned PDFs by the worker (French, English).
-RUN apk add --no-cache openssl poppler-utils tesseract-ocr \
+# Keep the storage identity stable even when APK introduces system accounts.
+RUN addgroup -g 101 -S isms && adduser -u 100 -S isms -G isms \
+    && apk add --no-cache openssl poppler-utils tesseract-ocr \
         tesseract-ocr-data-fra tesseract-ocr-data-eng \
-    && apk upgrade --no-cache \
-    && addgroup -S isms && adduser -S isms -G isms
+    && apk upgrade --no-cache
 COPY --from=build --chown=isms:isms /app/node_modules ./node_modules
 COPY --from=build --chown=isms:isms /app/apps/api/node_modules ./node_modules
 COPY --from=build --chown=isms:isms /app/apps/api/dist ./dist
