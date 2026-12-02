@@ -15,6 +15,7 @@ import { Icon } from "../icons";
 import { useBranding } from "../branding";
 import { responseMessage } from "../request-errors";
 
+import { FormsPanel } from "../forms/forms-panel";
 import { MetadataForm, VersionForm } from "./document-forms";
 import { ManagementViewToggle, useManagementView } from "../management-view";
 import {
@@ -263,6 +264,7 @@ export default function ModeratorPage() {
           "metadata",
           "import",
           "sensitive",
+          "forms",
           "permissions",
         ].includes(section)
           ? section
@@ -564,9 +566,6 @@ export default function ModeratorPage() {
           id="moderator-navigation"
           aria-label={t("Espace modérateur", "Moderator workspace")}
         >
-          <a href="/forms">
-            {t("Formulaires et questionnaires", "Forms and quizzes")}
-          </a>
           {(
             [
               [
@@ -587,6 +586,11 @@ export default function ModeratorPage() {
                     "import",
                     "upload",
                     t("Import de documents", "Document import"),
+                  ],
+                  [
+                    "forms",
+                    "documents",
+                    t("Formulaires et questionnaires", "Forms and quizzes"),
                   ],
                   [
                     "sensitive",
@@ -752,9 +756,11 @@ export default function ModeratorPage() {
             <strong className="moderator-current-section">
               {activeSection === "import"
                 ? t("Import de documents", "Document import")
-                : activeSection === "sensitive"
-                  ? t("Documents sensibles", "Sensitive documents")
-                  : t("Mes droits documentaires", "My document permissions")}
+                : activeSection === "forms"
+                  ? t("Formulaires et questionnaires", "Forms and quizzes")
+                  : activeSection === "sensitive"
+                    ? t("Documents sensibles", "Sensitive documents")
+                    : t("Mes droits documentaires", "My document permissions")}
             </strong>
           )}
           <div
@@ -939,6 +945,11 @@ export default function ModeratorPage() {
             }}
           />
         </section>
+        {activeSection === "forms" && (
+          <section id="moderator-forms">
+            <FormsPanel embedded interfaceLocale={locale} />
+          </section>
+        )}
         {activeSection === "sensitive" && (
           <SensitiveDocumentManager locale={locale} />
         )}

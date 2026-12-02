@@ -50,6 +50,40 @@ function setup() {
   const rows = new Map<string, { key: string; value: unknown }>();
   const db = {
     applicationSetting: {
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { key: { startsWith: string }; value?: { equals: string } };
+        }) =>
+          [...rows.values()].find(
+            (row) =>
+              row.key.startsWith(where.key.startsWith) &&
+              (!where.value ||
+                (row.value as { slug?: string }).slug === where.value.equals),
+          ) ?? null,
+      ),
+      deleteMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { OR: { key: string | { startsWith: string } }[] };
+        }) => {
+          let count = 0;
+          for (const [key] of rows)
+            if (
+              where.OR.some((clause) =>
+                typeof clause.key === "string"
+                  ? key === clause.key
+                  : key.startsWith(clause.key.startsWith),
+              )
+            ) {
+              rows.delete(key);
+              count++;
+            }
+          return { count };
+        },
+      ),
       findUnique: vi.fn(
         async ({ where }: { where: { key: string } }) =>
           rows.get(where.key) ?? null,
@@ -210,5 +244,186 @@ describe("forms role restrictions and lifecycle", () => {
     expect(alerts.sendPreferredTo.mock.calls[0]?.[0]).toEqual([
       "person@example.test",
     ]);
+  });
+});
+
+describe("form management, tracking and schedules", () => {
+  it("records openings and explicit reading without inventing a read event", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    await service.status(f.id, f.revision, "published");
+    await service.activity(f.id, "person@example.test", "opened");
+    expect((await service.results(f.id)).stats).toMatchObject({
+      opened: 1,
+      read: 0,
+      completed: 0,
+    });
+    await service.activity(f.id, "person@example.test", "read");
+    await service.activity(f.id, "person@example.test", "opened");
+    expect((await service.results(f.id)).stats).toMatchObject({
+      opened: 1,
+      read: 1,
+    });
+    await expect(
+      service.activity(f.id, "outsider@example.test", "read"),
+    ).rejects.toThrow(ForbiddenException);
+  });
+  it("archives retain responses, restore closed and delete only their own data", async () => {
+    const { service, rows } = setup();
+    const f = await service.save(draft(), "admin");
+    const other = await service.save(draft(), "admin");
+    const published = await service.status(f.id, f.revision, "published");
+    await service.submit(f.id, "person@example.test", {
+      locale: "fr",
+      answers: { q1: ["b"] },
+    });
+    await expect(
+      service.lifecycle(f.id, published.revision, "delete"),
+    ).rejects.toThrow(ConflictException);
+    const archived = await service.lifecycle(
+      f.id,
+      published.revision,
+      "archive",
+    );
+    expect((await service.results(f.id)).responses).toHaveLength(1);
+    await expect(
+      service.participant(f.id, "person@example.test"),
+    ).rejects.toThrow(ForbiddenException);
+    if (!("revision" in archived)) throw Error("Missing form");
+    await service.lifecycle(f.id, archived.revision, "delete");
+    expect([...rows.keys()].some((key) => key.includes(f.id))).toBe(false);
+    expect((await service.read(other.id)).id).toBe(other.id);
+  });
+  it("restores archived published forms as closed without restarting invitations", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    const published = await service.status(f.id, f.revision, "published");
+    const archived = await service.lifecycle(
+      f.id,
+      published.revision,
+      "archive",
+    );
+    if (!("revision" in archived)) throw Error("Missing form");
+    expect(
+      await service.lifecycle(f.id, archived.revision, "restore"),
+    ).toMatchObject({ status: "closed", scheduleState: "cancelled" });
+  });
+  it("dispatches at the scheduled time only once and honours cancellations", async () => {
+    vi.stubEnv("PUBLIC_URL", "https://isms.example.test");
+    const { service, alerts } = setup();
+    const f = await service.save(draft(), "admin");
+    const published = await service.status(f.id, f.revision, "published");
+    const due = Date.now() + 120000;
+    await service.schedule(
+      f.id,
+      published.revision,
+      new Date(due).toISOString(),
+      "Europe/Paris",
+    );
+    await service.dispatchDue(due - 1);
+    expect(alerts.sendPreferredTo).not.toHaveBeenCalled();
+    await service.dispatchDue(due);
+    await service.dispatchDue(due + 1);
+    expect(alerts.sendPreferredTo).toHaveBeenCalledTimes(1);
+    expect(await service.read(f.id)).toMatchObject({
+      scheduleState: "completed",
+    });
+    const second = await service.save(draft(), "admin");
+    const p2 = await service.status(second.id, second.revision, "published");
+    const scheduled = await service.schedule(
+      second.id,
+      p2.revision,
+      new Date(due).toISOString(),
+      "Europe/Paris",
+    );
+    await service.schedule(second.id, scheduled.revision, null, "Europe/Paris");
+    await service.dispatchDue(due + 1);
+    expect(alerts.sendPreferredTo).toHaveBeenCalledTimes(1);
+  });
+  it("uses readable links and blocks duplicate submissions through URL aliases", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    await service.status(f.id, f.revision, "published");
+    expect(f.slug).toMatch(/^security-quiz-[a-f0-9]{12}$/);
+    expect((await service.participant(f.slug!, "person@example.test")).id).toBe(
+      f.id,
+    );
+    await service.submit(f.slug!, "person@example.test", {
+      locale: "fr",
+      answers: { q1: ["b"] },
+    });
+    await expect(
+      service.submit(f.id, "person@example.test", {
+        locale: "fr",
+        answers: { q1: ["b"] },
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect((await service.results(f.id)).stats).toMatchObject({
+      completed: 1,
+      averageScore: 100,
+    });
+  });
+  it("builds a localized escaped email with a clickable ordinary URL", async () => {
+    vi.stubEnv("PUBLIC_URL", "https://isms.example.test");
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    f.content.description = '<script>alert("unsafe")</script>';
+    const email = service.invitation(f);
+    expect(email.html).toContain('lang="fr"');
+    expect(email.html).toContain("Répondre au questionnaire");
+    expect(email.html).not.toContain("<script>");
+    expect(email.link).toContain("/forms/security-quiz-");
+  });
+});
+
+describe("localized response receipts", () => {
+  it("emails the submitter their score, answers and feedback in the form language", async () => {
+    vi.stubEnv("PUBLIC_URL", "https://isms.example.test");
+    const { service, alerts } = setup();
+    const f = await service.save(draft(), "admin");
+    await service.status(f.id, f.revision, "published");
+    const response = await service.submit(f.id, "person@example.test", {
+      locale: "fr",
+      answers: { q1: ["a"] },
+    });
+    expect(response).toMatchObject({ score: 0, receiptState: "accepted" });
+    expect(alerts.sendPreferredTo).toHaveBeenCalledWith(
+      ["person@example.test"],
+      expect.stringContaining("Résultats du questionnaire"),
+      expect.stringContaining("Votre réponse : Public"),
+      expect.stringContaining("/forms/security-quiz-"),
+      "form-result",
+      "fr",
+    );
+  });
+  it("keeps the submitted response on email failure and retries without another submission", async () => {
+    vi.stubEnv("PUBLIC_URL", "https://isms.example.test");
+    const { service, alerts, rows } = setup();
+    const f = await service.save(draft(), "admin");
+    await service.status(f.id, f.revision, "published");
+    alerts.sendPreferredTo.mockRejectedValueOnce(new Error("Mail unavailable"));
+    expect(
+      await service.submit(f.id, "person@example.test", {
+        locale: "fr",
+        answers: { q1: ["b"] },
+      }),
+    ).toMatchObject({ score: 1, receiptState: "failed" });
+    await expect(
+      service.submit(f.id, "person@example.test", {
+        locale: "fr",
+        answers: { q1: ["b"] },
+      }),
+    ).rejects.toThrow(ConflictException);
+    for (const [key, row] of rows)
+      if (key.startsWith(`forms.response.${f.id}.`))
+        row.value = {
+          ...(row.value as Record<string, unknown>),
+          receiptNextAt: new Date(0).toISOString(),
+        };
+    await service.dispatchReceipts();
+    expect(alerts.sendPreferredTo).toHaveBeenCalledTimes(2);
+    expect((await service.results(f.id)).responses[0].receiptState).toBe(
+      "accepted",
+    );
   });
 });

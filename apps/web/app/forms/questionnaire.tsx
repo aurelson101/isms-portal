@@ -16,6 +16,7 @@ export function Questionnaire({
   submission,
   closed = false,
   preview = false,
+  onActivity,
 }: {
   content: Content;
   locale: FormLocale;
@@ -25,13 +26,21 @@ export function Questionnaire({
   submission?: Submission | null;
   closed?: boolean;
   preview?: boolean;
+  onActivity?: (event: "started" | "read") => Promise<void>;
 }) {
   const t = (fr: string, en: string) => translate(locale, fr, en);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const set = (id: string, value: string | string[]) =>
+  const [started, setStarted] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const set = (id: string, value: string | string[]) => {
     setAnswers((current) => ({ ...current, [id]: value }));
+    if (!started) {
+      setStarted(true);
+      void onActivity?.("started").catch(() => undefined);
+    }
+  };
   return (
     <section className="form-card">
       <label>
@@ -66,8 +75,26 @@ export function Questionnaire({
       )}
       {submission && (
         <p className="notice" role="status">
-          {t("Réponse enregistrée. Score :", "Response recorded. Score:")}{" "}
+          {preview
+            ? t("Résultat du test :", "Test result:")
+            : t(
+                "Réponse enregistrée. Score :",
+                "Response recorded. Score:",
+              )}{" "}
           {submission.score} / {submission.maximum}
+        </p>
+      )}
+      {submission && !preview && (
+        <p>
+          {submission.receiptState === "accepted"
+            ? t(
+                "Le récapitulatif de vos réponses a été accepté pour envoi par e-mail.",
+                "Your answer summary has been accepted for email sending.",
+              )
+            : t(
+                "Vos réponses sont enregistrées. Le récapitulatif par e-mail est en attente d’envoi.",
+                "Your answers are saved. The email summary is waiting to be sent.",
+              )}
         </p>
       )}
       {closed && !submission && (
@@ -78,7 +105,7 @@ export function Questionnaire({
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!onSubmit || preview) return;
+          if (!onSubmit) return;
           setBusy(true);
           setError("");
           try {
@@ -171,11 +198,31 @@ export function Questionnaire({
             {error}
           </p>
         )}
-        {!submission && !closed && !preview && (
+        {!submission && !closed && (
+          <label className="form-choice">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              disabled={busy}
+              onChange={(e) => {
+                setAcknowledged(e.target.checked);
+                if (e.target.checked)
+                  void onActivity?.("read").catch(() => undefined);
+              }}
+            />
+            {t(
+              "Je confirme avoir lu le questionnaire.",
+              "I confirm that I have read the questionnaire.",
+            )}
+          </label>
+        )}
+        {!submission && !closed && (
           <button type="submit" disabled={busy}>
             {busy
               ? t("Enregistrement…", "Saving…")
-              : t("Envoyer mes réponses", "Submit my answers")}
+              : preview
+                ? t("Tester mes réponses", "Test my answers")
+                : t("Envoyer mes réponses", "Submit my answers")}
           </button>
         )}
       </form>

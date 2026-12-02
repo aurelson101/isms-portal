@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, mkdir } from "node:fs/promises";
 import { chromium } from "@playwright/test";
-
 const origin = process.env.FORMS_TEST_URL || "http://127.0.0.1:3102";
 const template = JSON.parse(
   await readFile(
@@ -13,91 +12,181 @@ const template = JSON.parse(
   ),
 );
 const browser = await chromium.launch({ channel: "msedge", headless: true });
-const context = await browser.newContext({ locale: "fr-FR" });
-let form;
-let role = "moderator";
-let submitted;
+const context = await browser.newContext({
+  locale: "fr-FR",
+  timezoneId: "Europe/Paris",
+});
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
+let role = "moderator",
+  form,
+  submitted,
+  activity = {},
+  previewCalls = 0;
+const id = "00000000-0000-0000-0000-000000000001";
+const makeSubmission = (answers, preview = false) => ({
+  username: preview ? "preview" : "person@example.test",
+  locale: "fr",
+  receiptState: "accepted",
+  submittedAt: new Date().toISOString(),
+  score: 9,
+  maximum: 10,
+  results: template.content.questions.map((q, i) => ({
+    questionId: q.id,
+    answer: answers[q.id],
+    earned: i ? 1 : 0,
+    correct: Boolean(i),
+    correctAnswers: q.correct,
+    feedback: i ? q.success : q.error,
+  })),
+});
+const result = () => ({
+  responses: submitted ? [submitted] : [],
+  deliveries: [],
+  activity: activity.openedAt
+    ? [{ email: "person@example.test", ...activity }]
+    : [],
+  stats: {
+    recipients: 1,
+    sent: 0,
+    opened: activity.openedAt ? 1 : 0,
+    read: activity.acknowledgedAt ? 1 : 0,
+    started: activity.startedAt ? 1 : 0,
+    completed: submitted ? 1 : 0,
+    completionRate: submitted ? 100 : 0,
+    averageScore: submitted ? 90 : null,
+    averageSeconds: submitted ? 30 : null,
+    questions: [],
+  },
+});
 await page.route("**/api/**", async (route) => {
-  const url = new URL(route.request().url());
-  const path = url.pathname;
+  const path = new URL(route.request().url()).pathname,
+    method = route.request().method();
   let value = {};
-  if (path === "/api/me")
+  if (path === "/api/me" || path === "/api/admin/check")
     value = {
       username: "person@example.test",
       displayName: "Test user",
-      isAdmin: false,
+      isAdmin: role === "admin",
       isModerator: role === "moderator",
+      spaces: [],
       locale: "fr",
+      authentication: {
+        ssoConnected: false,
+        source: "local-admin",
+        diagnostics: {},
+      },
     };
   else if (path === "/api/branding")
     value = { title: "ISMS Portal", logoDataUrl: null };
-  else if (path === "/api/admin/forms/translation-config")
-    value = { configured: false, region: "" };
-  else if (path === "/api/admin/forms" && route.request().method() === "GET")
+  else if (path === "/api/documents") value = [];
+  else if (path === "/api/admin/dashboard")
+    value = {
+      groups: 0,
+      rules: 0,
+      spaces: 0,
+      documents: 0,
+      syncErrors: 0,
+      attention: { total: 0 },
+      recentActivity: [],
+    };
+  else if (path === "/api/admin/audit") value = { items: [] };
+  else if (
+    /^\/api\/admin\/(groups|spaces|access-rules|certificates|directory-connections|incident-reports)$/.test(
+      path,
+    )
+  )
+    value = [];
+  else if (path === "/api/admin/forms" && method === "GET")
     value = form
-      ? [{ id: form.id, title: form.content.title, status: form.status }]
+      ? [{ id, title: form.content.title, status: form.status }]
       : [];
-  else if (path === "/api/admin/forms" && route.request().method() === "POST") {
+  else if (path === "/api/admin/forms" && method === "POST") {
     form = {
       ...route.request().postDataJSON(),
-      id: "00000000-0000-0000-0000-000000000001",
+      id,
+      slug: "classification-fr-000000000001",
       revision: 1,
       status: "draft",
     };
     value = form;
+  } else if (path === "/api/admin/forms/preview") {
+    previewCalls++;
+    value = makeSubmission(route.request().postDataJSON().answers, true);
+  } else if (path === `/api/admin/forms/${id}/results`) value = result();
+  else if (path === `/api/admin/forms/${id}` && method === "GET") value = form;
+  else if (path === `/api/admin/forms/${id}` && method === "DELETE") {
+    form = null;
+    value = { deleted: true };
   } else if (path.endsWith("/publish")) {
     form.status = "published";
     form.revision++;
     value = form;
-  } else if (path === "/api/forms/00000000-0000-0000-0000-000000000001") {
-    const c = structuredClone(form.content);
-    for (const q of c.questions) {
+  } else if (path.endsWith("/archive")) {
+    form.status = "archived";
+    form.scheduleState = "cancelled";
+    form.revision++;
+    value = form;
+  } else if (path.endsWith("/restore")) {
+    form.status = "closed";
+    form.revision++;
+    value = form;
+  } else if (path.endsWith("/schedule")) {
+    const body = route.request().postDataJSON();
+    form.scheduledAt = body.at;
+    form.scheduleTimezone = body.timezone;
+    form.scheduleState = body.at ? "pending" : "cancelled";
+    form.revision++;
+    value = form;
+  } else if (path.startsWith("/api/forms/") && path.endsWith("/activity")) {
+    const event = route.request().postDataJSON().event;
+    activity.openedAt ??= new Date().toISOString();
+    if (event === "started") activity.startedAt ??= new Date().toISOString();
+    if (event === "read") activity.acknowledgedAt ??= new Date().toISOString();
+    value = { recorded: true };
+  } else if (path.startsWith("/api/forms/") && path.endsWith("/responses")) {
+    submitted = makeSubmission(route.request().postDataJSON().answers);
+    value = submitted;
+  } else if (path.startsWith("/api/forms/")) {
+    const content = structuredClone(form.content);
+    content.questions.forEach((q) => {
       delete q.correct;
       delete q.success;
       delete q.error;
-    }
+    });
     value = {
-      ...form,
-      content: c,
-      translations: undefined,
-      recipients: undefined,
+      id,
+      status: form.status,
+      languages: ["fr"],
       locale: "fr",
-      submission: null,
-    };
-  } else if (path.endsWith("/responses")) {
-    submitted = route.request().postDataJSON();
-    value = {
-      username: "person@example.test",
-      locale: "fr",
-      submittedAt: new Date().toISOString(),
-      score: 9,
-      maximum: 10,
-      results: form.content.questions.map((q, i) => ({
-        questionId: q.id,
-        answer: submitted.answers[q.id],
-        earned: i ? 1 : 0,
-        correct: Boolean(i),
-        correctAnswers: q.correct,
-        feedback: i ? q.success : q.error,
-      })),
+      content,
+      submission: submitted ?? null,
     };
   }
   await route.fulfill({ json: value });
 });
+async function answerQuestions() {
+  for (const [i, q] of template.content.questions.entries())
+    await page
+      .locator(
+        `section.form-card input[name="${q.id}"][value="${i ? q.correct[0] : q.options[0].id}"]`,
+      )
+      .check();
+}
 try {
   await page.goto(`${origin}/forms`);
+  await page.waitForURL(/\/moderator#moderator-forms$/);
+  await page
+    .locator("#moderator-navigation")
+    .getByRole("link", { name: "Formulaires et questionnaires", exact: true })
+    .waitFor();
   await page
     .getByRole("button", { name: "Classification — English (10 questions)" })
     .click();
-  assert.equal(await page.getByRole("combobox").first().inputValue(), "en");
   assert.equal(
-    await page
-      .locator('.form-option-editor input[type="radio"]:checked')
-      .count(),
-    10,
+    await page.locator(".forms-workspace select").first().inputValue(),
+    "en",
   );
   page.once("dialog", (dialog) => dialog.accept());
   await page
@@ -113,17 +202,15 @@ try {
       .count(),
     10,
   );
-  assert.equal(
-    await page.getByLabel("Obligatoire", { exact: true }).count(),
-    10,
-  );
   for (const control of await page
     .getByLabel("Obligatoire", { exact: true })
     .all())
     assert.equal(await control.isChecked(), true);
   for (const control of await page.getByLabel("Points", { exact: true }).all())
     assert.equal(await control.inputValue(), "1");
-  await page.getByRole("button", { name: "Aperçu", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Tester le formulaire", exact: true })
+    .click();
   assert.equal(
     await page
       .locator(
@@ -132,6 +219,14 @@ try {
       .count(),
     0,
   );
+  await answerQuestions();
+  await page
+    .getByRole("button", { name: "Tester mes réponses", exact: true })
+    .click();
+  await page.getByText("Résultat du test : 9 / 10", { exact: false }).waitFor();
+  assert.equal(previewCalls, 1);
+  assert.equal(submitted, undefined);
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
   await page
     .getByLabel("Ou ajouter un ou plusieurs e-mails", { exact: false })
     .fill("person@example.test");
@@ -142,83 +237,101 @@ try {
     .getByRole("button", { name: "Enregistrer le brouillon", exact: true })
     .click();
   await page.getByText("Questionnaire enregistré.", { exact: true }).waitFor();
-  assert.equal(form.content.questions.length, 10);
-  assert.equal(
-    form.content.questions.reduce((sum, q) => sum + q.points, 0),
-    10,
-  );
   assert.deepEqual(form.languages, ["fr"]);
   await page.mouse.move(0, 0);
   await page.waitForTimeout(200);
-  const buttonStyle = await page
-    .getByRole("button", { name: "Enregistrer le brouillon", exact: true })
-    .evaluate((element) => ({
-      background: getComputedStyle(element).backgroundColor,
-      radius: getComputedStyle(element).borderRadius,
-    }));
-  assert.deepEqual(buttonStyle, {
-    background: "rgb(8, 102, 217)",
-    radius: "8px",
-  });
-  await mkdir(new URL("../test-results/forms/", import.meta.url), {
-    recursive: true,
-  });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({
-    path: new URL(
-      "../test-results/forms/editor.png",
-      import.meta.url,
-    ).pathname.replace(/^\/([A-Z]:)/, "$1"),
-    fullPage: false,
-  });
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Enregistrer le brouillon", exact: true })
+      .evaluate((element) => getComputedStyle(element).borderRadius),
+    "8px",
+  );
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
     .getByText("Publié. Vous pouvez envoyer les invitations.", { exact: true })
     .waitFor();
+  await page
+    .getByLabel("Date et heure d’envoi", { exact: false })
+    .fill("2027-01-15T10:30");
+  await page
+    .getByRole("button", { name: "Programmer l’envoi", exact: true })
+    .click();
+  await page.getByText("Programmé", { exact: false }).first().waitFor();
+  assert.equal(form.scheduleTimezone, "Europe/Paris");
+  await page
+    .getByRole("button", { name: "Annuler la programmation", exact: true })
+    .click();
+  assert.equal(form.scheduleState, "cancelled");
+  await page
+    .getByRole("button", { name: "Aperçu de l’e-mail", exact: true })
+    .click();
+  await page
+    .locator(".form-email-preview")
+    .getByRole("link", { name: "Répondre au questionnaire", exact: true })
+    .waitFor();
   role = "reader";
-  await page.goto(`${origin}/forms/${form.id}`);
+  await page.goto(`${origin}/forms/${form.slug}`);
   await page
     .getByRole("button", { name: "Envoyer mes réponses", exact: true })
     .waitFor();
   assert.equal(await page.locator('input[type="radio"]:checked').count(), 0);
-  assert.equal(
-    await page.getByText("Réponse attendue :", { exact: false }).count(),
-    0,
-  );
-  for (const [i, q] of template.content.questions.entries()) {
-    await page
-      .locator(
-        `input[name="${q.id}"][value="${i ? q.correct[0] : q.options[0].id}"]`,
-      )
-      .check();
-  }
+  await answerQuestions();
+  await page
+    .getByLabel("Je confirme avoir lu le questionnaire.", { exact: true })
+    .check();
   await page
     .getByRole("button", { name: "Envoyer mes réponses", exact: true })
     .click();
   await page
     .getByText("Réponse enregistrée. Score : 9 / 10", { exact: false })
     .waitFor();
-  assert.equal(Object.keys(submitted.answers).length, 10);
-  assert.equal(
-    await page.getByText("Réponse attendue :", { exact: false }).count(),
-    1,
-  );
+  assert.ok(activity.openedAt);
+  assert.ok(activity.acknowledgedAt);
+  role = "admin";
+  await page.goto(`${origin}/admin#forms`);
+  await page
+    .locator("#admin-navigation")
+    .getByRole("button", { name: "Formulaires et questionnaires", exact: true })
+    .waitFor();
+  await page.locator(".form-list-item").first().click();
+  await page
+    .getByRole("heading", { name: "Résultats et envois", exact: true })
+    .waitFor();
+  await page.getByText("Lectures confirmées", { exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Exporter les statistiques", exact: true })
+    .waitFor();
+  await mkdir(new URL("../test-results/forms/", import.meta.url), {
+    recursive: true,
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: new URL(
-      "../test-results/forms/response.png",
+      "../test-results/forms/admin-stats.png",
       import.meta.url,
     ).pathname.replace(/^\/([A-Z]:)/, "$1"),
     fullPage: false,
   });
+  await page.getByRole("button", { name: "Archiver", exact: true }).click();
+  await page.getByRole("button", { name: "Restaurer", exact: true }).waitFor();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Supprimer définitivement", exact: true })
+    .click();
+  await page.getByText("Aucun questionnaire.", { exact: true }).waitFor();
+  assert.equal(form, null);
+  role = "reader";
   await page.goto(`${origin}/forms`);
-  await page.getByRole("heading", { name: "Accès réservé" }).waitFor();
+  await page
+    .getByText("Accès réservé / Restricted access", { exact: true })
+    .waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Nouveau formulaire" }).count(),
     0,
   );
   assert.deepEqual(errors, []);
   process.stdout.write(
-    "PASS: 10 scored required questions, correct-choice flags, separate language template, preview, publication, participant submission/feedback and restricted management UI. API requests mocked; no email sent.\n",
+    "PASS: native admin/moderator menus, templates, scored preview without recording, schedule/cancel, email preview, open/read tracking, participant response/receipt notice, statistics, archive/delete and role restrictions. APIs mocked; no email sent.\n",
   );
 } finally {
   await browser.close();

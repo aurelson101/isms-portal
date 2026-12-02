@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 import { PrismaService } from "./prisma.service";
 import { AlertDeliveryService } from "./alert-delivery.service";
-import { portalLink } from "./notification-email";
+import { notificationHtml, portalLink } from "./notification-email";
 import {
   content,
   grade,
@@ -31,6 +31,21 @@ type Delivery = {
   at: string;
 };
 type Store = Prisma.TransactionClient | PrismaService;
+type Activity = {
+  email: string;
+  openedAt: string;
+  lastOpenedAt: string;
+  startedAt?: string;
+  acknowledgedAt?: string;
+};
+type FormResponse = ReturnType<typeof grade> & {
+  username: string;
+  locale: FormLocale;
+  submittedAt: string;
+  receiptState?: "pending" | "sending" | "accepted" | "failed";
+  receiptAttempts?: number;
+  receiptNextAt?: string;
+};
 
 @Injectable()
 export class FormsService {
@@ -39,10 +54,15 @@ export class FormsService {
     private readonly alerts: AlertDeliveryService,
   ) {}
   async read(id: string, db: Store = this.prisma): Promise<PortalForm> {
-    if (!/^[a-f0-9-]{36}$/u.test(id)) throw new NotFoundException();
-    const row = await db.applicationSetting.findUnique({
-      where: { key: prefix + id },
-    });
+    if (!/^[a-z0-9-]{1,120}$/u.test(id)) throw new NotFoundException();
+    const row = /^[a-f0-9-]{36}$/u.test(id)
+      ? await db.applicationSetting.findUnique({ where: { key: prefix + id } })
+      : await db.applicationSetting.findFirst({
+          where: {
+            key: { startsWith: prefix },
+            value: { path: ["slug"], equals: id },
+          },
+        });
     if (!row) throw new NotFoundException("Form not found");
     return row.value as unknown as PortalForm;
   }
@@ -76,6 +96,10 @@ export class FormsService {
         status: f.status,
         languages: f.languages,
         updatedAt: f.updatedAt,
+        slug: f.slug,
+        questionCount: f.content.questions.length,
+        recipientCount: f.recipients.length,
+        scheduledAt: f.scheduledAt,
       };
     });
   }
@@ -114,6 +138,17 @@ export class FormsService {
       const now = new Date().toISOString();
       const form: PortalForm = {
         id: formId,
+        slug:
+          previous?.slug ??
+          `${
+            c.title
+              .normalize("NFKD")
+              .replace(/[\u0300-\u036f]/gu, "")
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/gu, "-")
+              .replace(/^-|-$/gu, "")
+              .slice(0, 65) || "questionnaire"
+          }-${formId.replace(/-/gu, "").slice(0, 12)}`,
         revision: (previous?.revision ?? 0) + 1,
         source,
         languages,
@@ -134,6 +169,7 @@ export class FormsService {
       const f = await this.read(id, db);
       if (
         f.revision !== revision ||
+        f.scheduleState === "sending" ||
         (status === "published"
           ? f.status !== "draft"
           : f.status !== "published")
@@ -144,6 +180,9 @@ export class FormsService {
       const next = {
         ...f,
         status,
+        ...(status === "closed"
+          ? { scheduledAt: null, scheduleState: "cancelled" as const }
+          : {}),
         revision: f.revision + 1,
         updatedAt: new Date().toISOString(),
       };
@@ -151,10 +190,30 @@ export class FormsService {
       return next;
     });
   }
-  async send(id: string) {
+  invitation(f: PortalForm) {
+    const link = portalLink(`/forms/${f.slug || f.id}`);
+    const text = `${f.content.description}\n\n${f.content.questions.length} ${{ fr: "questions", en: "questions", es: "preguntas", sk: "otázok" }[f.source]}`;
+    return {
+      subject: f.content.title,
+      text,
+      link,
+      html: notificationHtml(f.content.title, text, link, "form", f.source),
+    };
+  }
+  async send(id: string, scheduled = false) {
     const f = await this.read(id);
     if (f.status !== "published")
       throw new ConflictException("Publish before sending");
+    if (
+      !scheduled &&
+      (f.scheduleState === "sending" ||
+        (f.scheduleState === "pending" &&
+          Date.parse(f.scheduledAt!) > Date.now()))
+    )
+      throw new ConflictException(
+        "Cancel the scheduled send before sending now",
+      );
+    const invitation = this.invitation(f);
     for (const email of f.recipients) {
       const deliveryKey = `forms.delivery.${id}.${hash(email)}`;
       const claimed = await this.locked(id, async (db) => {
@@ -175,12 +234,13 @@ export class FormsService {
       if (!claimed) continue;
       let status: Delivery["status"] = "accepted";
       try {
-        const link = portalLink(`/forms/${id}`);
         await this.alerts.sendPreferredTo(
           [email],
           f.content.title,
-          `${f.content.title}\n\n${f.content.description}\n\n${f.languages.join(" / ").toUpperCase()}\n${link}`,
-          link,
+          invitation.text,
+          invitation.link,
+          "form",
+          f.source,
         );
       } catch {
         status = "failed";
@@ -194,8 +254,8 @@ export class FormsService {
     return this.results(id);
   }
   async results(id: string) {
-    await this.read(id);
-    const [responses, deliveries] = await Promise.all([
+    const f = await this.read(id);
+    const [responseRows, deliveryRows, activityRows] = await Promise.all([
       this.prisma.applicationSetting.findMany({
         where: { key: { startsWith: `forms.response.${id}.` } },
         take: 200,
@@ -204,15 +264,254 @@ export class FormsService {
         where: { key: { startsWith: `forms.delivery.${id}.` } },
         take: 200,
       }),
+      this.prisma.applicationSetting.findMany({
+        where: { key: { startsWith: `forms.activity.${id}.` } },
+        take: 200,
+      }),
     ]);
+    const responses = responseRows.map(
+      (r) => r.value as unknown as FormResponse,
+    );
+    const deliveries = deliveryRows.map((r) => r.value as unknown as Delivery);
+    const activity = activityRows.map((r) => r.value as unknown as Activity);
+    const scored = responses.filter((r) => r.maximum > 0);
+    const durations = responses.flatMap((r) => {
+      const start = activity.find((a) => a.email === r.username)?.startedAt;
+      const seconds = start
+        ? (Date.parse(r.submittedAt) - Date.parse(start)) / 1000
+        : -1;
+      return seconds >= 0 ? [seconds] : [];
+    });
     return {
-      responses: responses.map((r) => r.value),
-      deliveries: deliveries.map((r) => r.value),
+      responses,
+      deliveries,
+      activity,
+      stats: {
+        recipients: f.recipients.length,
+        sent: deliveries.filter((d) => d.status === "accepted").length,
+        opened: activity.filter((a) => a.openedAt).length,
+        read: activity.filter((a) => a.acknowledgedAt).length,
+        started: activity.filter((a) => a.startedAt).length,
+        completed: responses.length,
+        completionRate: f.recipients.length
+          ? Math.round((100 * responses.length) / f.recipients.length)
+          : 0,
+        averageScore: scored.length
+          ? Math.round(
+              scored.reduce((n, r) => n + (100 * r.score) / r.maximum, 0) /
+                scored.length,
+            )
+          : null,
+        averageSeconds: durations.length
+          ? Math.round(
+              durations.reduce((n, value) => n + value, 0) / durations.length,
+            )
+          : null,
+        questions: f.content.questions.map((q) => {
+          const answers = responses.flatMap((r) =>
+            r.results.filter((result) => result.questionId === q.id),
+          );
+          return {
+            id: q.id,
+            text: q.text,
+            answers: answers.length,
+            correct: answers.filter((a) => a.correct === true).length,
+            options: q.options.map((o) => ({
+              id: o.id,
+              text: o.text,
+              count: answers.filter(
+                (a) => Array.isArray(a.answer) && a.answer.includes(o.id),
+              ).length,
+            })),
+          };
+        }),
+      },
     };
+  }
+  async lifecycle(
+    id: string,
+    revision: number,
+    action: "archive" | "restore" | "delete",
+  ) {
+    return this.locked(id, async (db) => {
+      const f = await this.read(id, db);
+      if (f.revision !== revision || f.scheduleState === "sending")
+        throw new ConflictException(
+          "Reload the form or wait for sending to finish",
+        );
+      if (action === "delete") {
+        if (f.status !== "draft" && f.status !== "archived")
+          throw new ConflictException("Archive the form before deleting it");
+        await db.applicationSetting.deleteMany({
+          where: {
+            OR: [
+              { key: prefix + id },
+              ...["response", "delivery", "activity"].map((kind) => ({
+                key: { startsWith: `forms.${kind}.${id}.` },
+              })),
+            ],
+          },
+        });
+        return { deleted: true as const };
+      }
+      if (
+        action === "restore" ? f.status !== "archived" : f.status === "archived"
+      )
+        throw new ConflictException("Invalid archive state");
+      const next: PortalForm = {
+        ...f,
+        status:
+          action === "archive"
+            ? "archived"
+            : f.archivedFrom === "draft"
+              ? "draft"
+              : "closed",
+        archivedFrom:
+          action === "archive"
+            ? (f.status as "draft" | "published" | "closed")
+            : f.archivedFrom,
+        scheduledAt: null,
+        scheduleState: "cancelled",
+        revision: f.revision + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      await this.put(db, prefix + id, next);
+      return next;
+    });
+  }
+  async schedule(id: string, revision: number, at: unknown, timezone: unknown) {
+    if (
+      at !== null &&
+      (typeof at !== "string" ||
+        !Number.isFinite(Date.parse(at)) ||
+        Date.parse(at) < Date.now() + 60000 ||
+        Date.parse(at) > Date.now() + 366 * 86400000)
+    )
+      throw new BadRequestException(
+        "Choose a date at least one minute in the future",
+      );
+    if (typeof timezone !== "string" || timezone.length > 80)
+      throw new BadRequestException("Invalid timezone");
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone });
+    } catch {
+      throw new BadRequestException("Invalid timezone");
+    }
+    return this.locked(id, async (db) => {
+      const f = await this.read(id, db);
+      if (
+        f.status !== "published" ||
+        f.revision !== revision ||
+        f.scheduleState === "sending"
+      )
+        throw new ConflictException("Publish and reload before scheduling");
+      const accepted = await db.applicationSetting.findMany({
+        where: { key: { startsWith: `forms.delivery.${id}.` } },
+        take: 200,
+      });
+      if (
+        at !== null &&
+        accepted.some(
+          (r) => (r.value as unknown as Delivery).status === "accepted",
+        )
+      )
+        throw new ConflictException("Invitations have already been sent");
+      const next: PortalForm = {
+        ...f,
+        scheduledAt: at === null ? null : new Date(at as string).toISOString(),
+        scheduleTimezone: timezone,
+        scheduleState: at === null ? "cancelled" : "pending",
+        revision: f.revision + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      await this.put(db, prefix + id, next);
+      return next;
+    });
+  }
+  async dispatchDue(now = Date.now()) {
+    const rows = await this.prisma.applicationSetting.findMany({
+      where: { key: { startsWith: prefix } },
+      take: 200,
+    });
+    for (const row of rows) {
+      const f = row.value as unknown as PortalForm;
+      if (
+        f.status !== "published" ||
+        f.scheduleState !== "pending" ||
+        !f.scheduledAt ||
+        Date.parse(f.scheduledAt) > now
+      )
+        continue;
+      const claimed = await this.locked(f.id, async (db) => {
+        const current = await this.read(f.id, db);
+        if (
+          current.status !== "published" ||
+          current.scheduleState !== "pending" ||
+          Date.parse(current.scheduledAt!) > now
+        )
+          return false;
+        await this.put(db, prefix + f.id, {
+          ...current,
+          scheduleState: "sending",
+          revision: current.revision + 1,
+        });
+        return true;
+      });
+      if (!claimed) continue;
+      let failed = false;
+      try {
+        failed = (await this.send(f.id, true)).deliveries.some(
+          (d) => d.status !== "accepted",
+        );
+      } catch {
+        failed = true;
+      }
+      await this.locked(f.id, async (db) => {
+        const current = await this.read(f.id, db);
+        await this.put(db, prefix + f.id, {
+          ...current,
+          scheduleState: failed ? "failed" : "completed",
+          revision: current.revision + 1,
+          updatedAt: new Date().toISOString(),
+        });
+      });
+    }
+  }
+  async activity(id: string, username: string, event: unknown) {
+    if (!["opened", "started", "read"].includes(String(event)))
+      throw new BadRequestException("Invalid activity");
+    const f = await this.read(id);
+    this.authorize(f, username);
+    return this.locked(f.id, async (db) => {
+      const current = await this.read(f.id, db);
+      this.authorize(current, username);
+      const key = `forms.activity.${f.id}.${hash(username.trim().toLowerCase())}`;
+      const row = await db.applicationSetting.findUnique({ where: { key } });
+      const previous = row?.value as unknown as Activity | undefined;
+      const now = new Date().toISOString();
+      const next: Activity = {
+        email: username.trim().toLowerCase(),
+        openedAt: previous?.openedAt ?? now,
+        lastOpenedAt: now,
+        ...(previous?.startedAt
+          ? { startedAt: previous.startedAt }
+          : event === "started"
+            ? { startedAt: now }
+            : {}),
+        ...(previous?.acknowledgedAt
+          ? { acknowledgedAt: previous.acknowledgedAt }
+          : event === "read"
+            ? { acknowledgedAt: now }
+            : {}),
+      };
+      await this.put(db, key, next);
+      return { recorded: true };
+    });
   }
   private authorize(f: PortalForm, username: string) {
     if (
       f.status === "draft" ||
+      f.status === "archived" ||
       !f.recipients.includes(username.trim().toLowerCase())
     )
       throw new ForbiddenException("This form is reserved for its recipients");
@@ -220,6 +519,7 @@ export class FormsService {
   async participant(id: string, username: string, requested?: string) {
     const f = await this.read(id);
     this.authorize(f, username);
+    id = f.id;
     const previous = await this.prisma.applicationSetting.findUnique({
       where: {
         key: `forms.response.${id}.${hash(username.trim().toLowerCase())}`,
@@ -242,8 +542,9 @@ export class FormsService {
     };
   }
   async submit(id: string, username: string, raw: unknown) {
+    id = (await this.read(id)).id;
     const body = object(raw);
-    return this.locked(id, async (db) => {
+    const submission = await this.locked(id, async (db) => {
       const f = await this.read(id, db);
       this.authorize(f, username);
       if (f.status !== "published")
@@ -259,10 +560,141 @@ export class FormsService {
         username: username.trim().toLowerCase(),
         locale: selected,
         submittedAt: new Date().toISOString(),
+        receiptState: "pending" as const,
+        receiptAttempts: 0,
         ...grade(c, body.answers),
       };
       await this.put(db, key, submission);
       return submission;
     });
+    const receiptState = await this.sendReceipt(id, username).catch(
+      () => "pending" as const,
+    );
+    return { ...submission, receiptState };
+  }
+  async sendReceipt(id: string, username: string) {
+    const key = `forms.response.${id}.${hash(username.trim().toLowerCase())}`;
+    const claimed = await this.locked(id, async (db) => {
+      const row = await db.applicationSetting.findUnique({ where: { key } });
+      const response = row?.value as unknown as FormResponse | undefined;
+      if (
+        !response ||
+        !["pending", "failed"].includes(response.receiptState ?? "") ||
+        (response.receiptAttempts ?? 0) >= 3 ||
+        (response.receiptNextAt &&
+          Date.parse(response.receiptNextAt) > Date.now())
+      )
+        return null;
+      const next = {
+        ...response,
+        receiptState: "sending",
+        receiptAttempts: (response.receiptAttempts ?? 0) + 1,
+      };
+      await this.put(db, key, next);
+      return { response: next as FormResponse, form: await this.read(id, db) };
+    });
+    if (!claimed) return "pending" as const;
+    const { response, form } = claimed;
+    const copy = {
+      fr: {
+        subject: "Résultats du questionnaire",
+        answer: "Votre réponse",
+        correct: "Réponse attendue",
+        score: "Score",
+        feedback: "Explication",
+      },
+      en: {
+        subject: "Questionnaire results",
+        answer: "Your answer",
+        correct: "Expected answer",
+        score: "Score",
+        feedback: "Explanation",
+      },
+      es: {
+        subject: "Resultados del cuestionario",
+        answer: "Su respuesta",
+        correct: "Respuesta esperada",
+        score: "Puntuación",
+        feedback: "Explicación",
+      },
+      sk: {
+        subject: "Výsledky dotazníka",
+        answer: "Vaša odpoveď",
+        correct: "Správna odpoveď",
+        score: "Skóre",
+        feedback: "Vysvetlenie",
+      },
+    }[form.source];
+    const text = [
+      `${form.content.title}${response.maximum ? `\n${copy.score} : ${response.score} / ${response.maximum}` : ""}`,
+      ...response.results.map((result, index) => {
+        const q = form.content.questions.find(
+          (item) => item.id === result.questionId,
+        )!;
+        const answer = Array.isArray(result.answer)
+          ? q.options
+              .filter((o) => result.answer.includes(o.id))
+              .map((o) => o.text)
+              .join(" ; ")
+          : result.answer;
+        return `${index + 1}. ${q.text}\n${copy.answer} : ${answer || "—"}${
+          result.correct !== null
+            ? `\n${copy.correct} : ${q.options
+                .filter((o) => result.correctAnswers.includes(o.id))
+                .map((o) => o.text)
+                .join(" ; ")}`
+            : ""
+        }${result.feedback ? `\n${copy.feedback} : ${result.feedback}` : ""}`;
+      }),
+    ].join("\n\n");
+    let state: "accepted" | "failed" = "accepted";
+    try {
+      await this.alerts.sendPreferredTo(
+        [response.username],
+        `${copy.subject} — ${form.content.title}`,
+        text,
+        this.invitation(form).link,
+        "form-result",
+        form.source,
+      );
+    } catch {
+      state = "failed";
+    }
+    await this.locked(id, async (db) => {
+      const row = await db.applicationSetting.findUnique({ where: { key } });
+      if (row)
+        await this.put(db, key, {
+          ...(row.value as unknown as FormResponse),
+          receiptState: state,
+          receiptNextAt: new Date(Date.now() + 300000).toISOString(),
+        });
+    });
+    return state;
+  }
+  async dispatchReceipts() {
+    const rows = await this.prisma.applicationSetting.findMany({
+      where: {
+        key: { startsWith: "forms.response." },
+        AND: [{ value: { path: ["receiptAttempts"], lt: 3 } }],
+        OR: [
+          { value: { path: ["receiptState"], equals: "pending" } },
+          {
+            AND: [
+              { value: { path: ["receiptState"], equals: "failed" } },
+              { updatedAt: { lte: new Date(Date.now() - 300000) } },
+            ],
+          },
+        ],
+      },
+      orderBy: { updatedAt: "asc" },
+      take: 50,
+    });
+    for (const row of rows) {
+      const response = row.value as unknown as FormResponse;
+      if (!["pending", "failed"].includes(response.receiptState ?? ""))
+        continue;
+      const id = row.key.slice("forms.response.".length).split(".")[0];
+      await this.sendReceipt(id, response.username).catch(() => undefined);
+    }
   }
 }

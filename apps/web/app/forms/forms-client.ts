@@ -27,14 +27,19 @@ export type Content = {
 export type PortalForm = {
   id: string;
   revision: number;
+  slug?: string;
   source: FormLocale;
   languages: FormLocale[];
   content: Content;
   translations: Partial<Record<FormLocale, Content>>;
   recipients: string[];
-  status: "draft" | "published" | "closed";
+  status: "draft" | "published" | "closed" | "archived";
+  scheduledAt?: string | null;
+  scheduleTimezone?: string;
+  scheduleState?: "pending" | "sending" | "completed" | "failed" | "cancelled";
 };
 export type Submission = {
+  receiptState?: "pending" | "sending" | "accepted" | "failed";
   username: string;
   locale: FormLocale;
   submittedAt: string;
@@ -56,6 +61,31 @@ export type Results = {
     status: "sending" | "accepted" | "failed";
     at: string;
   }[];
+  activity?: {
+    email: string;
+    openedAt: string;
+    lastOpenedAt: string;
+    startedAt?: string;
+    acknowledgedAt?: string;
+  }[];
+  stats?: {
+    recipients: number;
+    sent: number;
+    opened: number;
+    read: number;
+    started: number;
+    completed: number;
+    completionRate: number;
+    averageScore: number | null;
+    averageSeconds: number | null;
+    questions: {
+      id: string;
+      text: string;
+      answers: number;
+      correct: number;
+      options: { id: string; text: string; count: number }[];
+    }[];
+  };
 };
 export async function request<T>(
   path: string,

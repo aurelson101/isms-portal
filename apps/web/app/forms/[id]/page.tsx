@@ -34,6 +34,9 @@ export default function FormResponsePage({
         if (active) {
           setData(value);
           setError("");
+          void request(`forms/${id}/activity`, "POST", {
+            event: "opened",
+          }).catch(() => undefined);
         }
       })
       .catch((e: Error) => {
@@ -56,6 +59,9 @@ export default function FormResponsePage({
           available={data.languages}
           onLanguage={setSelected}
           submission={data.submission}
+          onActivity={async (event) => {
+            await request(`forms/${id}/activity`, "POST", { event });
+          }}
           closed={data.status === "closed"}
           onSubmit={async (answers) => {
             const submission = await request<Submission>(

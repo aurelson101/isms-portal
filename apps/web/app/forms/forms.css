@@ -200,3 +200,141 @@
     padding: 16px;
   }
 }
+.forms-embedded {
+  max-width: none;
+  padding: 0;
+}
+.forms-embedded > header {
+  margin-top: 0;
+}
+.form-view-tabs,
+.forms-list-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.forms-workspace .form-view-tabs button,
+.forms-workspace .forms-list-tabs button {
+  background: #edf3fa;
+  color: #174979;
+  border-color: #b7cbe4;
+  box-shadow: none;
+}
+.forms-workspace .form-view-tabs button.active,
+.forms-workspace .forms-list-tabs button.active {
+  background: #0866d9;
+  color: #fff;
+}
+.forms-workspace .form-list-item.active {
+  border: 2px solid #0866d9;
+}
+.form-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.form-stat {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #d5dce5;
+  border-radius: 10px;
+  background: #f5f9ff;
+}
+.form-stat strong {
+  font-size: 1.8rem;
+  color: #0756b8;
+}
+.form-stat span {
+  color: #52677f;
+}
+.form-schedule {
+  padding: 18px;
+  margin: 20px 0;
+  background: #edf3fa;
+  border: 1px solid #c0cede;
+  border-radius: 10px;
+}
+.form-schedule input {
+  max-width: 340px !important;
+}
+.form-lifecycle-actions {
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid #d5dce5;
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.forms-workspace .form-danger {
+  color: #a11a1a;
+  background: #fff0ef;
+  border-color: #e8aaa5;
+}
+.forms-workspace .form-danger:hover:not(:disabled) {
+  background: #fbd4d1;
+  border-color: #a11a1a;
+}
+.form-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.form-email-preview {
+  max-width: 640px;
+  margin: 28px auto;
+  border: 1px solid #d9e2ef;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.form-email-heading {
+  padding: 20px 24px;
+  border-bottom: 4px solid #0866d9;
+  font-weight: bold;
+}
+.form-email-content {
+  padding: 24px;
+}
+.form-email-content p {
+  line-height: 1.65;
+}
+.form-email-cta {
+  display: inline-block;
+  padding: 15px 24px;
+  background: #0866d9;
+  color: #fff;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: bold;
+}
+.form-email-url {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: #52677f;
+}
+.form-email-preview footer {
+  padding: 18px 24px;
+  background: #edf3fa;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #52677f;
+}
+.form-card .form-distribution {
+  display: grid;
+  grid-template-columns: minmax(140px, 2fr) minmax(80px, 3fr) 40px;
+  align-items: center;
+  gap: 12px;
+}
+.form-distribution meter {
+  width: 100%;
+  height: 24px;
+}
+.form-response-detail {
+  border-bottom: 1px solid #d5dce5;
+  padding: 14px 0;
+}

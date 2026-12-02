@@ -1,4 +1,54 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "An opening records the form loading for a signed-in recipient. Reading is voluntarily confirmed; it does not prove complete reading or opening the email.":
+    "Una apertura registra la carga del formulario por un destinatario conectado. La lectura se confirma voluntariamente; no demuestra una lectura completa ni la apertura del correo.",
+  "Answer the questionnaire": "Responder al cuestionario",
+  "Apply filters": "Aplicar filtros",
+  Archives: "Archivos",
+  "Average duration": "Duración media",
+  "Average score": "Puntuación media",
+  "Cancel schedule": "Cancelar programación",
+  "Check sending": "Comprobar el envío",
+  "Confirmed reads": "Lecturas confirmadas",
+  "Email preview": "Vista previa del correo",
+  "Export statistics": "Exportar estadísticas",
+  Filters: "Filtros",
+  "Form views": "Vistas del formulario",
+  "Forms opened": "Formularios abiertos",
+  "I confirm that I have read the questionnaire.":
+    "Confirmo que he leído el cuestionario.",
+  "Invitations sent": "Invitaciones enviadas",
+  "Opened on": "Abierto el",
+  "Permanently delete this form, its responses and tracking?":
+    "¿Eliminar definitivamente este formulario, sus respuestas y su seguimiento?",
+  Questionnaire: "Cuestionario",
+  Questions: "Preguntas",
+  "Reading confirmed on": "Lectura confirmada el",
+  "Response details": "Detalle de las respuestas",
+  "Responses and statistics": "Respuestas y estadísticas",
+  "Responses received": "Respuestas recibidas",
+  "Restart test": "Reiniciar la prueba",
+  "Schedule cancelled": "Programación cancelada",
+  "Schedule invitations": "Programar invitaciones",
+  "Schedule sending": "Programar el envío",
+  Scheduled: "Programado",
+  "Sending complete": "Envío completado",
+  "Sending date and time": "Fecha y hora de envío",
+  "Sending invitations": "Enviando invitaciones",
+  "Sending is processed from the selected time, when the scheduler runs each minute.":
+    "El envío se procesa a partir de la hora elegida, cuando el planificador se ejecuta cada minuto.",
+  "Sign in with the address that received this invitation.":
+    "Inicie sesión con la dirección que recibió esta invitación.",
+  "Test my answers": "Probar mis respuestas",
+  "Test result:": "Resultado de la prueba:",
+  "Test the form": "Probar el formulario",
+  Theme: "Tema",
+  "You are invited to complete this questionnaire.":
+    "Le invitamos a completar este cuestionario.",
+  "Your answer summary has been accepted for email sending.":
+    "El resumen de sus respuestas se ha aceptado para su envío por correo.",
+  "Your answers are saved. The email summary is waiting to be sent.":
+    "Sus respuestas están guardadas. El resumen por correo está pendiente de envío.",
+  "correct answers": "respuestas correctas",
   Duplicate: "Duplicar",
   "One form per language. Use the French or English templates, or duplicate a form and adapt its text.":
     "Un formulario por idioma. Utilice las plantillas en francés o inglés, o duplique un formulario y adapte sus textos.",
@@ -85,6 +135,56 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "An opening records the form loading for a signed-in recipient. Reading is voluntarily confirmed; it does not prove complete reading or opening the email.":
+    "Otvorenie zaznamenáva načítanie formulára prihláseným príjemcom. Čítanie sa potvrdzuje dobrovoľne; nedokazuje úplné prečítanie ani otvorenie e-mailu.",
+  "Answer the questionnaire": "Vyplniť dotazník",
+  "Apply filters": "Použiť filtre",
+  Archives: "Archív",
+  "Average duration": "Priemerný čas",
+  "Average score": "Priemerné skóre",
+  "Cancel schedule": "Zrušiť plánovanie",
+  "Check sending": "Skontrolovať odosielanie",
+  "Confirmed reads": "Potvrdené prečítania",
+  "Email preview": "Ukážka e-mailu",
+  "Export statistics": "Exportovať štatistiky",
+  Filters: "Filtre",
+  "Form views": "Zobrazenia formulára",
+  "Forms opened": "Otvorené formuláre",
+  "I confirm that I have read the questionnaire.":
+    "Potvrdzujem, že som si prečítal(a) dotazník.",
+  "Invitations sent": "Odoslané pozvánky",
+  "Opened on": "Otvorené dňa",
+  "Permanently delete this form, its responses and tracking?":
+    "Natrvalo odstrániť tento formulár, jeho odpovede a sledovanie?",
+  Questionnaire: "Dotazník",
+  Questions: "Otázky",
+  "Reading confirmed on": "Prečítanie potvrdené dňa",
+  "Response details": "Podrobnosti odpovedí",
+  "Responses and statistics": "Odpovede a štatistiky",
+  "Responses received": "Prijaté odpovede",
+  "Restart test": "Zopakovať test",
+  "Schedule cancelled": "Plánovanie zrušené",
+  "Schedule invitations": "Naplánovať pozvánky",
+  "Schedule sending": "Naplánovať odoslanie",
+  Scheduled: "Naplánované",
+  "Sending complete": "Odosielanie dokončené",
+  "Sending date and time": "Dátum a čas odoslania",
+  "Sending invitations": "Odosielanie pozvánok",
+  "Sending is processed from the selected time, when the scheduler runs each minute.":
+    "Odosielanie sa spracuje od zvoleného času pri spustení plánovača každú minútu.",
+  "Sign in with the address that received this invitation.":
+    "Prihláste sa adresou, na ktorú bola odoslaná pozvánka.",
+  "Test my answers": "Otestovať moje odpovede",
+  "Test result:": "Výsledok testu:",
+  "Test the form": "Otestovať formulár",
+  Theme: "Téma",
+  "You are invited to complete this questionnaire.":
+    "Pozývame vás na vyplnenie tohto dotazníka.",
+  "Your answer summary has been accepted for email sending.":
+    "Súhrn vašich odpovedí bol prijatý na odoslanie e-mailom.",
+  "Your answers are saved. The email summary is waiting to be sent.":
+    "Vaše odpovede sú uložené. E-mailový súhrn čaká na odoslanie.",
+  "correct answers": "správne odpovede",
   Duplicate: "Duplikovať",
   "One form per language. Use the French or English templates, or duplicate a form and adapt its text.":
     "Jeden formulár pre každý jazyk. Použite francúzsku alebo anglickú šablónu alebo duplikujte formulár a upravte jeho texty.",

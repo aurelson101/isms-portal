@@ -1,5 +1,7 @@
 import {
   Body,
+  Delete,
+  Header,
   Controller,
   Get,
   Param,
@@ -14,6 +16,7 @@ import { ApproverOnly } from "./security";
 import { AuditService } from "./audit.service";
 import { DirectoryService } from "./directory.service";
 import type { IsmsRequest } from "./types";
+import { content, grade } from "./forms-model";
 class FormDto {
   @Allow() revision?: unknown;
   @Allow() source?: unknown;
@@ -29,6 +32,17 @@ class SubmissionDto {
   @Allow() locale?: unknown;
   @Allow() answers?: unknown;
 }
+class ScheduleDto extends RevisionDto {
+  @Allow() at?: unknown;
+  @Allow() timezone?: unknown;
+}
+class ActivityDto {
+  @Allow() event?: unknown;
+}
+class PreviewDto {
+  @Allow() content?: unknown;
+  @Allow() answers?: unknown;
+}
 
 @ApproverOnly()
 @Controller("admin/forms")
@@ -40,6 +54,9 @@ export class FormsAdminController {
   ) {}
   @Get() list() {
     return this.forms.list();
+  }
+  @Post("preview") preview(@Body() body: PreviewDto) {
+    return grade(content(body.content), body.answers);
   }
   @Get("recipients") directoryUsers(@Query("q") q = "") {
     return this.directory.searchUsers(q);
@@ -92,6 +109,59 @@ export class FormsAdminController {
   @Get(":id/results") results(@Param("id") id: string) {
     return this.forms.results(id);
   }
+  @Post(":id/archive") async archive(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: RevisionDto,
+  ) {
+    const result = await this.forms.lifecycle(id, body.revision, "archive");
+    await this.audit.record(req, "form.archive", `form:${id}`, "success");
+    return result;
+  }
+  @Post(":id/restore") async restore(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: RevisionDto,
+  ) {
+    const result = await this.forms.lifecycle(id, body.revision, "restore");
+    await this.audit.record(req, "form.restore", `form:${id}`, "success");
+    return result;
+  }
+  @Delete(":id") async remove(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: RevisionDto,
+  ) {
+    const result = await this.forms.lifecycle(id, body.revision, "delete");
+    await this.audit.record(req, "form.delete", `form:${id}`, "success");
+    return result;
+  }
+  @Put(":id/schedule") async schedule(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: ScheduleDto,
+  ) {
+    const result = await this.forms.schedule(
+      id,
+      body.revision,
+      body.at,
+      body.timezone,
+    );
+    await this.audit.record(req, "form.schedule", `form:${id}`, "success", {
+      at: body.at,
+      timezone: body.timezone,
+    });
+    return result;
+  }
+  @Get(":id/email-preview")
+  @Header("Content-Type", "text/html; charset=utf-8")
+  @Header(
+    "Content-Security-Policy",
+    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; sandbox",
+  )
+  async email(@Param("id") id: string) {
+    return this.forms.invitation(await this.forms.read(id)).html;
+  }
 }
 
 @Controller("forms")
@@ -116,5 +186,12 @@ export class FormsParticipantController {
     const result = await this.forms.submit(id, req.identity.username, body);
     await this.audit.record(req, "form.respond", `form:${id}`, "success");
     return result;
+  }
+  @Post(":id/activity") activity(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: ActivityDto,
+  ) {
+    return this.forms.activity(id, req.identity.username, body.event);
   }
 }

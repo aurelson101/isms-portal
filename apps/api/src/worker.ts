@@ -7,6 +7,7 @@ import { PrismaService } from "./prisma.service";
 import { CryptoService } from "./crypto.service";
 import { DirectoryService } from "./directory.service";
 import { AlertDeliveryService } from "./alert-delivery.service";
+import { FormsService } from "./forms.service";
 import { remindExpiringSensitiveShares } from "./sensitive-sharing";
 import {
   NotificationService,
@@ -39,6 +40,7 @@ const crypto = new CryptoService();
 const storage = new StorageService(new StorageTargetsService(prisma, crypto));
 const directory = new DirectoryService(prisma, crypto);
 const alerts = new AlertDeliveryService(prisma, crypto);
+const forms = new FormsService(prisma, alerts);
 const notifications = new NotificationService(
   prisma,
   directory,
@@ -410,6 +412,21 @@ async function pruneFailedJobs() {
     await target.clean(FAILED_JOB_RETENTION_SECONDS * 1000, 1000, "failed");
 }
 let activeTick: Promise<void> | null = null;
+let activeFormTasks: Promise<void> | null = null;
+const startFormTasks = () => {
+  if (!activeFormTasks)
+    activeFormTasks = (async () => {
+      await forms
+        .dispatchDue()
+        .catch(() => log("forms.scheduler.failed", { level: "error" }));
+      await forms
+        .dispatchReceipts()
+        .catch(() => log("forms.receipt.scheduler.failed", { level: "error" }));
+    })().finally(() => {
+      activeFormTasks = null;
+    });
+  return activeFormTasks;
+};
 async function tick() {
   const now = Date.now();
   const maintenanceDue = now - lastMaintenance >= 86400000;
@@ -440,6 +457,7 @@ async function tick() {
     lastMaintenance = now;
     await pruneFailedJobs();
   }
+  if (ran) void startFormTasks();
   void startGedTasks();
   await queue.getJobCounts("waiting", "failed");
   await writeFile(
@@ -477,6 +495,7 @@ async function shutdown(signal: string) {
   clearInterval(timer);
   await activeTick?.catch(() => undefined);
   await activeGedTasks?.catch(() => undefined);
+  await activeFormTasks?.catch(() => undefined);
   log("worker.stopping", { signal });
   await worker.close();
   await mailWorker.close();

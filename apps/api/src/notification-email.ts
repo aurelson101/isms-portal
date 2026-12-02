@@ -24,12 +24,26 @@ export type EmailTemplate =
   | "governance"
   | "review"
   | "sensitive"
+  | "form"
+  | "form-result"
   | "service";
 
 const templateCopy: Record<
   EmailTemplate,
   { header: string; action: string; footer: string; color: string }
 > = {
+  "form-result": {
+    header: "ISMS questionnaire results",
+    action: "View my answers",
+    footer: "Your questionnaire response has been recorded.",
+    color: "#0866d9",
+  },
+  form: {
+    header: "ISMS questionnaire",
+    action: "Answer the questionnaire",
+    footer: "Sign in with the address that received this invitation.",
+    color: "#0866d9",
+  },
   document: {
     header: "Document control",
     action: "Open document",
@@ -102,9 +116,10 @@ function emailFrame(
   color: string,
   contentHtml: string,
   footerHtml: string,
+  language = "en",
 ) {
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
+<html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:0;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#172b4d">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <!--[if mso]><table role="presentation" width="600"><tr><td><![endif]-->
@@ -121,12 +136,87 @@ export function notificationHtml(
   text: string,
   link = portalLink(),
   template: EmailTemplate = "service",
+  language: "fr" | "en" | "es" | "sk" = "en",
 ) {
   const url = new URL(link);
   if (url.protocol !== "https:" || url.origin !== new URL(portalLink()).origin)
     throw new Error("Invalid notification link");
   const copy = templateCopy[template];
   const href = escapeHtml(url.href);
+  if (template === "form" || template === "form-result") {
+    let localized = {
+      fr: {
+        heading: "ISMS · Questionnaire",
+        action: "Répondre au questionnaire",
+        intro: "Vous êtes invité(e) à compléter ce questionnaire.",
+        footer:
+          "Connectez-vous avec l’adresse destinataire de cette invitation. Le lien est personnel à ses destinataires. Ne répondez pas à cet e-mail automatique.",
+        fallback: "Si le bouton ne fonctionne pas, ouvrez ce lien :",
+      },
+      en: {
+        heading: "ISMS · Questionnaire",
+        action: "Answer the questionnaire",
+        intro: "You are invited to complete this questionnaire.",
+        footer:
+          "Sign in with the address that received this invitation. Access is restricted to the recipients. Do not reply to this automated email.",
+        fallback: "If the button does not work, open this link:",
+      },
+      es: {
+        heading: "ISMS · Cuestionario",
+        action: "Responder al cuestionario",
+        intro: "Le invitamos a completar este cuestionario.",
+        footer:
+          "Inicie sesión con la dirección que recibió esta invitación. El acceso está reservado a los destinatarios. No responda a este correo automático.",
+        fallback: "Si el botón no funciona, abra este enlace:",
+      },
+      sk: {
+        heading: "ISMS · Dotazník",
+        action: "Vyplniť dotazník",
+        intro: "Pozývame vás na vyplnenie tohto dotazníka.",
+        footer:
+          "Prihláste sa adresou, na ktorú bola odoslaná pozvánka. Prístup majú iba príjemcovia. Na tento automatický e-mail neodpovedajte.",
+        fallback: "Ak tlačidlo nefunguje, otvorte tento odkaz:",
+      },
+    }[language];
+    if (template === "form-result")
+      localized = {
+        ...localized,
+        ...{
+          fr: {
+            heading: "ISMS · Résultats du questionnaire",
+            action: "Voir mes réponses",
+            intro:
+              "Votre réponse a bien été enregistrée. Retrouvez ci-dessous vos réponses et le corrigé.",
+          },
+          en: {
+            heading: "ISMS · Questionnaire results",
+            action: "View my answers",
+            intro:
+              "Your response has been recorded. Your answers and feedback are shown below.",
+          },
+          es: {
+            heading: "ISMS · Resultados del cuestionario",
+            action: "Ver mis respuestas",
+            intro:
+              "Su respuesta se ha registrado. A continuación encontrará sus respuestas y la corrección.",
+          },
+          sk: {
+            heading: "ISMS · Výsledky dotazníka",
+            action: "Zobraziť moje odpovede",
+            intro:
+              "Vaša odpoveď bola uložená. Nižšie nájdete svoje odpovede a správne riešenia.",
+          },
+        }[language],
+      };
+    return emailFrame(
+      subject,
+      localized.heading,
+      "#0866d9",
+      `<p style="font-size:15px;line-height:1.6;color:#52677f">${escapeHtml(localized.intro)}</p><div style="font-size:15px;line-height:1.65">${paragraphs(text)}</div><table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td bgcolor="#0866d9" style="border-radius:8px"><a href="${href}" style="display:inline-block;padding:15px 24px;color:#fff;text-decoration:none;font-weight:bold">${escapeHtml(localized.action)}</a></td></tr></table><p style="font-size:12px;color:#52677f">${escapeHtml(localized.fallback)}<br><a href="${href}">${href}</a></p>`,
+      escapeHtml(localized.footer),
+      language,
+    );
+  }
   text = text.replace(/\r\n?/gu, "\n");
   const separator = text.lastIndexOf("\n---\n");
   const structured = subject.startsWith("[ISMS Portal] ") && separator >= 0;

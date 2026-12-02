@@ -21,12 +21,17 @@ export type FormContent = {
 export type PortalForm = {
   id: string;
   revision: number;
+  slug?: string;
   source: FormLocale;
   languages: FormLocale[];
   content: FormContent;
   translations: Partial<Record<FormLocale, FormContent>>;
   recipients: string[];
-  status: "draft" | "published" | "closed";
+  status: "draft" | "published" | "closed" | "archived";
+  archivedFrom?: "draft" | "published" | "closed";
+  scheduledAt?: string | null;
+  scheduleTimezone?: string;
+  scheduleState?: "pending" | "sending" | "completed" | "failed" | "cancelled";
   createdBy: string;
   createdAt: string;
   updatedAt: string;

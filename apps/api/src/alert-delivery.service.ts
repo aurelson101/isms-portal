@@ -578,6 +578,7 @@ export class AlertDeliveryService {
     text: string,
     link = portalLink(),
     template: EmailTemplate = "service",
+    language: "fr" | "en" | "es" | "sk" = "en",
   ): Promise<PreferredDelivery> {
     const validRecipients = [
       ...new Set(
@@ -601,7 +602,7 @@ export class AlertDeliveryService {
       subject,
       text,
       validRecipients,
-      notificationHtml(subject, text, link, template),
+      notificationHtml(subject, text, link, template, language),
     );
     return { delivered: true, channel: "graph", attempted: ["graph"] };
   }

@@ -5,6 +5,7 @@ import { fetchWithTimeout as fetch } from "../http-client";
 import { api } from "./api-client";
 import { DocumentsPanel } from "./documents-panel";
 import { LanguagesPanel } from "./languages-panel";
+import { FormsPanel } from "../forms/forms-panel";
 import { GedPanel } from "./ged-panel";
 import { LanguageButtons, ProfileLanguage } from "../language-controls";
 import {
@@ -106,6 +107,7 @@ const localizedStatus = (locale: Locale, value: string) => {
 };
 
 type Tab =
+  | "forms"
   | "help"
   | "dashboard"
   | "groups"
@@ -761,6 +763,7 @@ type AnnualIncidentReportDraft = Omit<
 > & { audienceGroupIds: string[] };
 
 const tabs: Array<[Tab, IconName, string, string]> = [
+  ["forms", "documents", "Formulaires et questionnaires", "Forms and quizzes"],
   ["dashboard", "home", "Tableau de bord", "Dashboard"],
   ["help", "documents", "Aide", "Help"],
   ["groups", "groups", "Groupes Active Directory", "Active Directory groups"],
@@ -817,6 +820,7 @@ const navigationGroups: Array<[string, string, typeof tabs]> = [
         "ged",
         "sensitive",
         "incidents",
+        "forms",
         "requests",
       ].includes(key),
     ),
@@ -1372,9 +1376,6 @@ export default function Admin() {
               </button>
             </div>
             <nav id="admin-navigation" aria-label="Administration">
-              <a href="/forms">
-                {t("Formulaires et questionnaires", "Forms and quizzes")}
-              </a>
               <label className="admin-menu-search">
                 <span>{t("Rechercher un menu", "Find a menu")}</span>
                 <input
@@ -1611,6 +1612,9 @@ export default function Admin() {
                     dashboard={dashboard}
                     onNavigate={selectTab}
                   />
+                )}
+                {tab === "forms" && (
+                  <FormsPanel embedded interfaceLocale={locale} />
                 )}
                 {tab === "help" && (
                   <HelpPanel locale={locale} onNavigate={selectTab} />
