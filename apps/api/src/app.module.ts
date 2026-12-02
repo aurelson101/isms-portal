@@ -56,9 +56,16 @@ import {
   ReviewInboxController,
 } from "./approvals.controller";
 import { NotificationService } from "./notification.service";
+import { FormsService } from "./forms.service";
+import {
+  FormsAdminController,
+  FormsParticipantController,
+} from "./forms.controller";
 
 @Module({
   controllers: [
+    FormsAdminController,
+    FormsParticipantController,
     StorageTargetsController,
     StorageOptionsController,
     ReviewInboxController,
@@ -88,6 +95,7 @@ import { NotificationService } from "./notification.service";
     ApprovalsController,
   ],
   providers: [
+    FormsService,
     NotificationService,
     PrismaService,
     AuthorizationService,

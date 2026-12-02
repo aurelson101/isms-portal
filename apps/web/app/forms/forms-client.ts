@@ -1,0 +1,96 @@
+import { fetchWithTimeout } from "../http-client";
+import { responseMessage } from "../request-errors";
+import { loginDestination } from "../auth-navigation";
+export type FormLocale = "fr" | "en" | "es" | "sk";
+export const languages: Record<FormLocale, string> = {
+  fr: "Français",
+  en: "English",
+  es: "Español",
+  sk: "Slovenčina",
+};
+export type Question = {
+  id: string;
+  type: "single" | "multiple" | "text";
+  text: string;
+  required: boolean;
+  points: number;
+  options: { id: string; text: string }[];
+  correct: string[];
+  success: string;
+  error: string;
+};
+export type Content = {
+  title: string;
+  description: string;
+  questions: Question[];
+};
+export type PortalForm = {
+  id: string;
+  revision: number;
+  source: FormLocale;
+  languages: FormLocale[];
+  content: Content;
+  translations: Partial<Record<FormLocale, Content>>;
+  recipients: string[];
+  status: "draft" | "published" | "closed";
+};
+export type Submission = {
+  username: string;
+  locale: FormLocale;
+  submittedAt: string;
+  score: number;
+  maximum: number;
+  results: {
+    questionId: string;
+    answer: string | string[];
+    earned: number;
+    correct: boolean | null;
+    correctAnswers: string[];
+    feedback: string;
+  }[];
+};
+export type Results = {
+  responses: Submission[];
+  deliveries: {
+    email: string;
+    status: "sending" | "accepted" | "failed";
+    at: string;
+  }[];
+};
+export async function request<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
+  const response = await fetchWithTimeout(
+    `/api/${path}`,
+    {
+      method,
+      cache: "no-store",
+      ...(body === undefined
+        ? {}
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+    },
+    path.endsWith("/send") ? 120000 : 60000,
+  );
+  if (response.status === 401) window.location.assign(loginDestination());
+  if (!response.ok)
+    throw new Error(await responseMessage(response, response.statusText));
+  return response.json() as Promise<T>;
+}
+export function newQuestion(): Question {
+  return {
+    id: crypto.randomUUID(),
+    type: "single",
+    text: "",
+    required: true,
+    points: 1,
+    options: [0, 1, 2, 3].map(() => ({ id: crypto.randomUUID(), text: "" })),
+    correct: [],
+    success: "",
+    error: "",
+  };
+}

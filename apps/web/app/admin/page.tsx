@@ -1372,6 +1372,9 @@ export default function Admin() {
               </button>
             </div>
             <nav id="admin-navigation" aria-label="Administration">
+              <a href="/forms">
+                {t("Formulaires et questionnaires", "Forms and quizzes")}
+              </a>
               <label className="admin-menu-search">
                 <span>{t("Rechercher un menu", "Find a menu")}</span>
                 <input

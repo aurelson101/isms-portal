@@ -1,0 +1,578 @@
+{
+  "source": "fr",
+  "languages": ["fr", "en"],
+  "content": {
+    "title": "DEFTA — Classification et protection des informations (FR)",
+    "description": "10 questions — environ 5 minutes. Choisissez une seule réponse par question. Questionnaire fondé sur la politique DEFTA-ISMS-POL04 et son annexe de protection des informations.",
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "text": "Vous créez une note de travail DEFTA sans données personnelles ni données clients. Elle n’a pas encore été évaluée. Quelle classification appliquer par défaut ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q1o1",
+            "text": "Public"
+          },
+          {
+            "id": "q1o2",
+            "text": "Internal (Interne)"
+          },
+          {
+            "id": "q1o3",
+            "text": "Confidential (Confidentiel)"
+          },
+          {
+            "id": "q1o4",
+            "text": "Aucune classification"
+          }
+        ],
+        "correct": ["q1o2"],
+        "success": "Les informations non évaluées sont Internal par défaut, sauf notamment les données personnelles ou clients.",
+        "error": "Les informations non évaluées sont Internal par défaut, sauf notamment les données personnelles ou clients."
+      },
+      {
+        "id": "q2",
+        "type": "single",
+        "text": "Un fichier contient des données personnelles de salariés et n’a pas encore été évalué. Quelle classification appliquer par défaut ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q2o1",
+            "text": "Internal (Interne)"
+          },
+          {
+            "id": "q2o2",
+            "text": "Public"
+          },
+          {
+            "id": "q2o3",
+            "text": "Confidential (Confidentiel)"
+          },
+          {
+            "id": "q2o4",
+            "text": "Aucune, tant que le fichier reste dans l’entreprise"
+          }
+        ],
+        "correct": ["q2o3"],
+        "success": "Les données personnelles non évaluées sont classées Confidential par défaut.",
+        "error": "Les données personnelles non évaluées sont classées Confidential par défaut."
+      },
+      {
+        "id": "q3",
+        "type": "single",
+        "text": "Qui définit et révise la classification d’une information ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q3o1",
+            "text": "Le propriétaire de l’information (Asset Owner)"
+          },
+          {
+            "id": "q3o2",
+            "text": "La première personne qui l’imprime"
+          },
+          {
+            "id": "q3o3",
+            "text": "Le destinataire externe"
+          },
+          {
+            "id": "q3o4",
+            "text": "Personne : la classification ne change jamais"
+          }
+        ],
+        "correct": ["q3o1"],
+        "success": "Le propriétaire définit et maintient la classification ; les utilisateurs appliquent les règles et les marquages.",
+        "error": "Le propriétaire définit et maintient la classification ; les utilisateurs appliquent les règles et les marquages."
+      },
+      {
+        "id": "q4",
+        "type": "single",
+        "text": "Vous imprimez une procédure interne pour l’atelier. Comment conserver son identification ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q4o1",
+            "text": "Garder la classification uniquement dans le nom du fichier numérique"
+          },
+          {
+            "id": "q4o2",
+            "text": "Marquer tous les documents « Public » pour simplifier"
+          },
+          {
+            "id": "q4o3",
+            "text": "Supprimer la classification sur la version papier"
+          },
+          {
+            "id": "q4o4",
+            "text": "Afficher la classification en en-tête, pied de page ou page de couverture"
+          }
+        ],
+        "correct": ["q4o4"],
+        "success": "Les documents papier doivent porter une classification visible.",
+        "error": "Les documents papier doivent porter une classification visible."
+      },
+      {
+        "id": "q5",
+        "type": "single",
+        "text": "Un fournisseur demande un document Internal. Quelle démarche suivre avant de l’envoyer ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q5o1",
+            "text": "L’envoyer si son adresse e-mail paraît correcte"
+          },
+          {
+            "id": "q5o2",
+            "text": "Obtenir l’autorisation du propriétaire et utiliser un canal approuvé avec un partage ciblé"
+          },
+          {
+            "id": "q5o3",
+            "text": "Le reclasser Public pour autoriser l’envoi"
+          },
+          {
+            "id": "q5o4",
+            "text": "L’envoyer depuis une messagerie personnelle"
+          }
+        ],
+        "correct": ["q5o2"],
+        "success": "Le partage externe doit être autorisé par le propriétaire et respecter les protections et canaux approuvés.",
+        "error": "Le partage externe doit être autorisé par le propriétaire et respecter les protections et canaux approuvés."
+      },
+      {
+        "id": "q6",
+        "type": "single",
+        "text": "Où stocker un document Confidential ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q6o1",
+            "text": "Dans un espace accessible à tous sans contrôle"
+          },
+          {
+            "id": "q6o2",
+            "text": "Sur une clé USB non protégée"
+          },
+          {
+            "id": "q6o3",
+            "text": "Dans un dépôt autorisé et protégé, avec accès limité et mesures de chiffrement requises"
+          },
+          {
+            "id": "q6o4",
+            "text": "Sur un service personnel non approuvé"
+          }
+        ],
+        "correct": ["q6o3"],
+        "success": "Le stockage doit être autorisé, protégé et accessible selon le besoin d’en connaître.",
+        "error": "Le stockage doit être autorisé, protégé et accessible selon le besoin d’en connaître."
+      },
+      {
+        "id": "q7",
+        "type": "single",
+        "text": "Pour un transfert autorisé de données Confidential à un tiers, quel ensemble de contrôles faut-il vérifier ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q7o1",
+            "text": "Destinataires autorisés, canal sécurisé approuvé et garanties contractuelles de confidentialité"
+          },
+          {
+            "id": "q7o2",
+            "text": "Uniquement la taille du fichier"
+          },
+          {
+            "id": "q7o3",
+            "text": "La suppression de l’étiquette de classification"
+          },
+          {
+            "id": "q7o4",
+            "text": "Un lien public, même si sa durée est limitée"
+          }
+        ],
+        "correct": ["q7o1"],
+        "success": "Un transfert autorisé conserve les protections, le contrôle des destinataires et les garanties de confidentialité requises.",
+        "error": "Un transfert autorisé conserve les protections, le contrôle des destinataires et les garanties de confidentialité requises."
+      },
+      {
+        "id": "q8",
+        "type": "single",
+        "text": "Un client fournit un document avec une classification plus protectrice que la règle habituelle DEFTA. Quelle protection appliquer ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q8o1",
+            "text": "La règle la moins restrictive"
+          },
+          {
+            "id": "q8o2",
+            "text": "Retirer l’étiquette du client"
+          },
+          {
+            "id": "q8o3",
+            "text": "Internal automatiquement dans tous les cas"
+          },
+          {
+            "id": "q8o4",
+            "text": "Le besoin de protection le plus élevé, selon la correspondance des classifications"
+          }
+        ],
+        "correct": ["q8o4"],
+        "success": "DEFTA conserve le besoin de protection le plus élevé lors de la correspondance avec les classifications clients.",
+        "error": "DEFTA conserve le besoin de protection le plus élevé lors de la correspondance avec les classifications clients."
+      },
+      {
+        "id": "q9",
+        "type": "single",
+        "text": "Une impression Confidential est devenue inutile. Comment la détruire ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q9o1",
+            "text": "La jeter dans une corbeille ouverte"
+          },
+          {
+            "id": "q9o2",
+            "text": "Faire autoriser la destruction par le propriétaire et utiliser la méthode approuvée, notamment le broyage du papier"
+          },
+          {
+            "id": "q9o3",
+            "text": "La scanner puis la jeter dans une poubelle ordinaire"
+          },
+          {
+            "id": "q9o4",
+            "text": "La laisser près de l’imprimante"
+          }
+        ],
+        "correct": ["q9o2"],
+        "success": "La destruction suit l’autorisation du propriétaire et la méthode sécurisée adaptée au support.",
+        "error": "La destruction suit l’autorisation du propriétaire et la méthode sécurisée adaptée au support."
+      },
+      {
+        "id": "q10",
+        "type": "single",
+        "text": "Vous avez transmis par erreur un document à un destinataire non autorisé. Que faire ?",
+        "required": true,
+        "points": 1,
+        "options": [
+          {
+            "id": "q10o1",
+            "text": "Attendre de voir si quelqu’un le remarque"
+          },
+          {
+            "id": "q10o2",
+            "text": "Supprimer votre e-mail et ne rien signaler"
+          },
+          {
+            "id": "q10o3",
+            "text": "Signaler immédiatement l’incident selon la procédure et prévenir l’équipe IT / ISMS"
+          },
+          {
+            "id": "q10o4",
+            "text": "Reclasser le document Public pour justifier l’envoi"
+          }
+        ],
+        "correct": ["q10o3"],
+        "success": "Une fuite présumée ou une erreur de classification doit être signalée immédiatement.",
+        "error": "Une fuite présumée ou une erreur de classification doit être signalée immédiatement."
+      }
+    ]
+  },
+  "translations": {
+    "en": {
+      "title": "DEFTA — Information classification and protection (EN)",
+      "description": "10 questions — approximately 5 minutes. Select one answer for each question. Based on DEFTA-ISMS-POL04 and its information handling and protection annex.",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "single",
+          "text": "You create a DEFTA working note containing no personal or customer data. It has not yet been assessed. Which classification applies by default?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q1o1",
+              "text": "Public"
+            },
+            {
+              "id": "q1o2",
+              "text": "Internal"
+            },
+            {
+              "id": "q1o3",
+              "text": "Confidential"
+            },
+            {
+              "id": "q1o4",
+              "text": "No classification"
+            }
+          ],
+          "correct": ["q1o2"],
+          "success": "Unassessed information defaults to Internal, except notably personal or customer data.",
+          "error": "Unassessed information defaults to Internal, except notably personal or customer data."
+        },
+        {
+          "id": "q2",
+          "type": "single",
+          "text": "A file contains employees’ personal data and has not yet been assessed. Which classification applies by default?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q2o1",
+              "text": "Internal"
+            },
+            {
+              "id": "q2o2",
+              "text": "Public"
+            },
+            {
+              "id": "q2o3",
+              "text": "Confidential"
+            },
+            {
+              "id": "q2o4",
+              "text": "None, provided the file stays within the company"
+            }
+          ],
+          "correct": ["q2o3"],
+          "success": "Unassessed personal data defaults to Confidential.",
+          "error": "Unassessed personal data defaults to Confidential."
+        },
+        {
+          "id": "q3",
+          "type": "single",
+          "text": "Who defines and reviews the classification of information?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q3o1",
+              "text": "The information owner (Asset Owner)"
+            },
+            {
+              "id": "q3o2",
+              "text": "The first person who prints it"
+            },
+            {
+              "id": "q3o3",
+              "text": "The external recipient"
+            },
+            {
+              "id": "q3o4",
+              "text": "Nobody: classification never changes"
+            }
+          ],
+          "correct": ["q3o1"],
+          "success": "The owner defines and maintains classification; users apply the rules and labels.",
+          "error": "The owner defines and maintains classification; users apply the rules and labels."
+        },
+        {
+          "id": "q4",
+          "type": "single",
+          "text": "You print an internal procedure for the workshop. How should its classification remain identifiable?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q4o1",
+              "text": "Keep classification only in the digital filename"
+            },
+            {
+              "id": "q4o2",
+              "text": "Mark every document Public for simplicity"
+            },
+            {
+              "id": "q4o3",
+              "text": "Remove classification from the paper version"
+            },
+            {
+              "id": "q4o4",
+              "text": "Display classification in the header, footer or cover page"
+            }
+          ],
+          "correct": ["q4o4"],
+          "success": "Printed documents must display their classification.",
+          "error": "Printed documents must display their classification."
+        },
+        {
+          "id": "q5",
+          "type": "single",
+          "text": "A supplier requests an Internal document. What should you do before sending it?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q5o1",
+              "text": "Send it if the email address looks correct"
+            },
+            {
+              "id": "q5o2",
+              "text": "Obtain owner approval and use an approved channel with targeted sharing"
+            },
+            {
+              "id": "q5o3",
+              "text": "Reclassify it as Public to permit sending"
+            },
+            {
+              "id": "q5o4",
+              "text": "Send it from a personal email account"
+            }
+          ],
+          "correct": ["q5o2"],
+          "success": "External sharing requires owner approval and the approved protection measures and channels.",
+          "error": "External sharing requires owner approval and the approved protection measures and channels."
+        },
+        {
+          "id": "q6",
+          "type": "single",
+          "text": "Where should a Confidential document be stored?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q6o1",
+              "text": "In a space open to everyone without access controls"
+            },
+            {
+              "id": "q6o2",
+              "text": "On an unprotected USB drive"
+            },
+            {
+              "id": "q6o3",
+              "text": "In an approved protected repository with restricted access and the required encryption"
+            },
+            {
+              "id": "q6o4",
+              "text": "On an unapproved personal service"
+            }
+          ],
+          "correct": ["q6o3"],
+          "success": "Storage must be approved and protected, with access based on need to know.",
+          "error": "Storage must be approved and protected, with access based on need to know."
+        },
+        {
+          "id": "q7",
+          "type": "single",
+          "text": "For an authorised transfer of Confidential data to a third party, which controls must be checked?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q7o1",
+              "text": "Authorised recipients, an approved secure channel and contractual confidentiality safeguards"
+            },
+            {
+              "id": "q7o2",
+              "text": "Only the file size"
+            },
+            {
+              "id": "q7o3",
+              "text": "Removal of the classification label"
+            },
+            {
+              "id": "q7o4",
+              "text": "A public link, even if it expires soon"
+            }
+          ],
+          "correct": ["q7o1"],
+          "success": "An authorised transfer retains the required protection, recipient controls and confidentiality safeguards.",
+          "error": "An authorised transfer retains the required protection, recipient controls and confidentiality safeguards."
+        },
+        {
+          "id": "q8",
+          "type": "single",
+          "text": "A customer supplies a document with a stricter classification than the usual DEFTA rule. Which protection should apply?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q8o1",
+              "text": "The least restrictive rule"
+            },
+            {
+              "id": "q8o2",
+              "text": "Remove the customer’s label"
+            },
+            {
+              "id": "q8o3",
+              "text": "Always apply Internal automatically"
+            },
+            {
+              "id": "q8o4",
+              "text": "The higher protection requirement, using the classification mapping"
+            }
+          ],
+          "correct": ["q8o4"],
+          "success": "DEFTA applies the higher protection requirement when mapping customer classifications.",
+          "error": "DEFTA applies the higher protection requirement when mapping customer classifications."
+        },
+        {
+          "id": "q9",
+          "type": "single",
+          "text": "A Confidential printout is no longer needed. How should it be destroyed?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q9o1",
+              "text": "Put it in an open waste bin"
+            },
+            {
+              "id": "q9o2",
+              "text": "Obtain owner authorisation and use the approved disposal method, including shredding paper"
+            },
+            {
+              "id": "q9o3",
+              "text": "Scan it and then put it in an ordinary bin"
+            },
+            {
+              "id": "q9o4",
+              "text": "Leave it next to the printer"
+            }
+          ],
+          "correct": ["q9o2"],
+          "success": "Destruction requires owner authorisation and the approved secure method for the medium.",
+          "error": "Destruction requires owner authorisation and the approved secure method for the medium."
+        },
+        {
+          "id": "q10",
+          "type": "single",
+          "text": "You accidentally send a document to an unauthorised recipient. What should you do?",
+          "required": true,
+          "points": 1,
+          "options": [
+            {
+              "id": "q10o1",
+              "text": "Wait to see whether anyone notices"
+            },
+            {
+              "id": "q10o2",
+              "text": "Delete your email and do not report anything"
+            },
+            {
+              "id": "q10o3",
+              "text": "Report the incident immediately under the procedure and notify IT / ISMS"
+            },
+            {
+              "id": "q10o4",
+              "text": "Reclassify the document as Public to justify sending it"
+            }
+          ],
+          "correct": ["q10o3"],
+          "success": "A suspected leak or misclassification must be reported immediately.",
+          "error": "A suspected leak or misclassification must be reported immediately."
+        }
+      ]
+    }
+  }
+}

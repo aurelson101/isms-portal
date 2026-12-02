@@ -564,6 +564,9 @@ export default function ModeratorPage() {
           id="moderator-navigation"
           aria-label={t("Espace modérateur", "Moderator workspace")}
         >
+          <a href="/forms">
+            {t("Formulaires et questionnaires", "Forms and quizzes")}
+          </a>
           {(
             [
               [

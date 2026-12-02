@@ -1,4 +1,6 @@
+import { formsSpanishMessages } from "./forms-messages";
 export const spanishMessages: Readonly<Record<string, string>> = {
+  ...formsSpanishMessages,
   "A designated user opens a published sensitive document, expands “Share this sensitive document”, enters the recipient and picks 24 hours, 7, 30 or 90 days, a specific date or Lifetime. The recipient receives an email, reads the document with their own account (read-only, watermarked, no download) and gets a reminder about 48 hours before expiry.":
     "Un usuario designado abre un documento sensible publicado, despliega «Compartir este documento sensible», introduce el destinatario y elige 24 horas, 7, 30 o 90 días, una fecha concreta o Sin caducidad. El destinatario recibe un correo, lee el documento con su cuenta (solo lectura, con marca de agua y sin descarga) y recibe un recordatorio unas 48 horas antes del vencimiento.",
   "A designated user shares a published sensitive document with named people for a chosen period or for life.":

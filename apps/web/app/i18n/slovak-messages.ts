@@ -1,4 +1,6 @@
+import { formsSlovakMessages } from "./forms-messages";
 export const slovakMessages: Readonly<Record<string, string>> = {
+  ...formsSlovakMessages,
   "A designated user opens a published sensitive document, expands “Share this sensitive document”, enters the recipient and picks 24 hours, 7, 30 or 90 days, a specific date or Lifetime. The recipient receives an email, reads the document with their own account (read-only, watermarked, no download) and gets a reminder about 48 hours before expiry.":
     "Určený používateľ otvorí zverejnený citlivý dokument, rozbalí „Zdieľať tento citlivý dokument“, zadá príjemcu a vyberie 24 hodín, 7, 30 alebo 90 dní, konkrétny dátum alebo Natrvalo. Príjemca dostane e-mail, číta dokument vo svojom účte (iba na čítanie, s vodoznakom a bez sťahovania) a približne 48 hodín pred uplynutím dostane pripomienku.",
   "A designated user shares a published sensitive document with named people for a chosen period or for life.":

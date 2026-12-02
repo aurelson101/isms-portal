@@ -14,6 +14,7 @@
     "test": "node --test scripts/archive-compatibility.test.mjs && npm run test -w @isms/api && npm run test -w @isms/web && npm run test:mip",
     "test:mip": "vitest run integrations/mip-reader/boundary.spec.ts --maxWorkers=2",
     "test:e2e": "playwright test",
+    "test:forms:ui": "node tests/forms-ui.smoke.mjs",
     "test:e2e:isolated": "./scripts/test-e2e-isolated.sh",
     "test:performance": "./scripts/test-performance-functional.sh",
     "diagnose": "./scripts/diagnose.sh",
