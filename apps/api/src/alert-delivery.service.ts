@@ -13,6 +13,7 @@ import {
   notificationHtml,
   portalLink,
   type EmailTemplate,
+  type FormEmailResult,
 } from "./notification-email";
 import { CryptoService } from "./crypto.service";
 import { PrismaService } from "./prisma.service";
@@ -579,6 +580,7 @@ export class AlertDeliveryService {
     link = portalLink(),
     template: EmailTemplate = "service",
     language: "fr" | "en" | "es" | "sk" = "en",
+    formResult?: FormEmailResult,
   ): Promise<PreferredDelivery> {
     const validRecipients = [
       ...new Set(
@@ -602,7 +604,7 @@ export class AlertDeliveryService {
       subject,
       text,
       validRecipients,
-      notificationHtml(subject, text, link, template, language),
+      notificationHtml(subject, text, link, template, language, formResult),
     );
     return { delivered: true, channel: "graph", attempted: ["graph"] };
   }

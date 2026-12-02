@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { translate } from "../i18n/translate";
 import { request, type FormLocale, type PortalForm } from "./forms-client";
 export function FormDelivery({
@@ -12,10 +12,12 @@ export function FormDelivery({
   timezone,
   onAction,
   onChanged,
+  onSendNow,
   showSchedule = true,
 }: {
   form: PortalForm;
   locale: FormLocale;
+  onSendNow: () => Promise<void>;
   showSchedule?: boolean;
   busy: boolean;
   dirty: boolean;
@@ -27,6 +29,12 @@ export function FormDelivery({
 }) {
   const t = (fr: string, en: string) => translate(locale, fr, en);
   const [copied, setCopied] = useState(false);
+  const [mode, setMode] = useState<"now" | "scheduled">(
+    form.scheduleState === "pending" ? "scheduled" : "now",
+  );
+  useEffect(() => {
+    if (form.scheduleState === "pending") setMode("scheduled");
+  }, [form.scheduleState]);
   const scheduleLabels = {
     pending: t("Programmé", "Scheduled"),
     sending: t("En cours d’envoi", "Sending invitations"),
@@ -38,7 +46,56 @@ export function FormDelivery({
     <>
       {form.status === "published" && showSchedule && (
         <section className="form-schedule">
-          <h3>{t("Planifier l’envoi", "Schedule sending")}</h3>
+          <h3>{t("Envoyer le formulaire", "Send the form")}</h3>
+          <fieldset
+            className="form-send-modes"
+            disabled={busy || dirty || form.scheduleState === "sending"}
+          >
+            <legend>
+              {t("Choisir le mode d’envoi", "Choose how to send")}
+            </legend>
+            <label className={mode === "now" ? "selected" : ""}>
+              <input
+                type="radio"
+                name={`delivery-${form.id}`}
+                checked={mode === "now"}
+                onChange={() => setMode("now")}
+              />
+              <span>{t("Envoyer maintenant", "Send now")}</span>
+            </label>
+            <label className={mode === "scheduled" ? "selected" : ""}>
+              <input
+                type="radio"
+                name={`delivery-${form.id}`}
+                checked={mode === "scheduled"}
+                onChange={() => setMode("scheduled")}
+              />
+              <span>{t("À une date précise", "At a specific date")}</span>
+            </label>
+          </fieldset>
+          {mode === "now" && (
+            <div className="form-send-now">
+              <p>
+                {t(
+                  "Les invitations seront envoyées immédiatement aux destinataires sélectionnés. Une programmation en attente sera annulée.",
+                  "Invitations will be sent immediately to the selected recipients. Any pending schedule will be cancelled.",
+                )}
+              </p>
+              <button
+                disabled={busy || dirty || form.scheduleState === "sending"}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `${t("Envoyer maintenant à", "Send now to")} ${form.recipients.length} ${t("destinataire(s) ?", "recipient(s)?")}`,
+                    )
+                  )
+                    void onAction(onSendNow);
+                }}
+              >
+                {t("Envoyer maintenant", "Send now")}
+              </button>
+            </div>
+          )}
           {form.scheduledAt && (
             <p>
               <strong>
@@ -50,63 +107,81 @@ export function FormDelivery({
               {form.scheduleState ? scheduleLabels[form.scheduleState] : ""}
             </p>
           )}
-          <label>
-            {t("Date et heure d’envoi", "Sending date and time")} ({timezone})
-            <input
-              type="datetime-local"
-              value={sendDate}
-              onChange={(e) => setSendDate(e.target.value)}
-              disabled={busy || dirty}
-            />
-          </label>
-          <p>
-            {t(
-              "L’envoi est traité à partir de l’heure choisie, lors du passage du planificateur chaque minute.",
-              "Sending is processed from the selected time, when the scheduler runs each minute.",
-            )}
-          </p>
-          <div className="form-toolbar">
-            <button
-              disabled={
-                busy || dirty || !sendDate || form.scheduleState === "sending"
-              }
-              onClick={() =>
-                void onAction(async () => {
-                  await onChanged(
-                    await request<PortalForm>(
-                      `admin/forms/${form.id}/schedule`,
-                      "PUT",
-                      {
-                        revision: form.revision,
-                        at: new Date(sendDate).toISOString(),
-                        timezone,
-                      },
-                    ),
-                  );
-                })
-              }
-            >
-              {t("Programmer l’envoi", "Schedule invitations")}
-            </button>
-            {form.scheduleState === "pending" && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  void onAction(async () => {
-                    await onChanged(
-                      await request<PortalForm>(
-                        `admin/forms/${form.id}/schedule`,
-                        "PUT",
-                        { revision: form.revision, at: null, timezone },
-                      ),
-                    );
-                  })
-                }
-              >
-                {t("Annuler la programmation", "Cancel schedule")}
-              </button>
-            )}
-          </div>
+          {mode === "scheduled" && (
+            <>
+              <label>
+                {t("Date et heure d’envoi", "Sending date and time")} (
+                {timezone})
+                <input
+                  type="datetime-local"
+                  value={sendDate}
+                  onChange={(e) => setSendDate(e.target.value)}
+                  disabled={busy || dirty}
+                />
+              </label>
+              <p>
+                {t(
+                  "L’envoi est traité à partir de l’heure choisie, lors du passage du planificateur chaque minute.",
+                  "Sending is processed from the selected time, when the scheduler runs each minute.",
+                )}
+              </p>
+              <div className="form-toolbar">
+                <button
+                  disabled={
+                    busy ||
+                    dirty ||
+                    !sendDate ||
+                    form.scheduleState === "sending"
+                  }
+                  onClick={() =>
+                    void onAction(async () => {
+                      if (
+                        !Number.isFinite(Date.parse(sendDate)) ||
+                        Date.parse(sendDate) < Date.now() + 60000
+                      )
+                        throw new Error(
+                          t(
+                            "Choisissez une date au moins une minute dans le futur.",
+                            "Choose a time at least one minute in the future.",
+                          ),
+                        );
+                      await onChanged(
+                        await request<PortalForm>(
+                          `admin/forms/${form.id}/schedule`,
+                          "PUT",
+                          {
+                            revision: form.revision,
+                            at: new Date(sendDate).toISOString(),
+                            timezone,
+                          },
+                        ),
+                      );
+                    })
+                  }
+                >
+                  {t("Programmer l’envoi", "Schedule invitations")}
+                </button>
+                {form.scheduleState === "pending" && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void onAction(async () => {
+                        await onChanged(
+                          await request<PortalForm>(
+                            `admin/forms/${form.id}/schedule`,
+                            "PUT",
+                            { revision: form.revision, at: null, timezone },
+                          ),
+                        );
+                      })
+                    }
+                  >
+                    {t("Annuler la programmation", "Cancel schedule")}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </section>
       )}
       {form.id && form.status !== "draft" && (

@@ -1,4 +1,19 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Send the form": "Enviar el formulario",
+  "Choose how to send": "Elegir el modo de envío",
+  "Send now": "Enviar ahora",
+  "At a specific date": "En una fecha concreta",
+  "Invitations will be sent immediately to the selected recipients. Any pending schedule will be cancelled.":
+    "Las invitaciones se enviarán de inmediato a los destinatarios seleccionados. Se cancelará cualquier programación pendiente.",
+  "Send now to": "Enviar ahora a",
+  "Choose a time at least one minute in the future.":
+    "Elija una hora al menos un minuto posterior a la actual.",
+  "Sending and link": "Envío y enlace",
+  "questions completed": "preguntas completadas",
+  Progress: "Progreso",
+  "Answer all required questions before continuing.":
+    "Responda a todas las preguntas obligatorias antes de continuar.",
+  "Your answer": "Su respuesta",
   "Add at least one recipient before publishing.":
     "Añada al menos un destinatario antes de publicar.",
   "Copy saved. Choose its recipients.":
@@ -141,6 +156,21 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Send the form": "Odoslať formulár",
+  "Choose how to send": "Vyberte spôsob odoslania",
+  "Send now": "Odoslať teraz",
+  "At a specific date": "V konkrétny deň",
+  "Invitations will be sent immediately to the selected recipients. Any pending schedule will be cancelled.":
+    "Pozvánky sa ihneď odošlú vybraným príjemcom. Čakajúce plánované odoslanie sa zruší.",
+  "Send now to": "Odoslať teraz",
+  "Choose a time at least one minute in the future.":
+    "Vyberte čas aspoň jednu minútu v budúcnosti.",
+  "Sending and link": "Odosielanie a odkaz",
+  "questions completed": "vyplnených otázok",
+  Progress: "Priebeh",
+  "Answer all required questions before continuing.":
+    "Pred pokračovaním odpovedzte na všetky povinné otázky.",
+  "Your answer": "Vaša odpoveď",
   "Add at least one recipient before publishing.":
     "Pred zverejnením pridajte aspoň jedného príjemcu.",
   "Copy saved. Choose its recipients.":

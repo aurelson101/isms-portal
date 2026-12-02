@@ -656,6 +656,31 @@ export class FormsService {
         this.invitation(form).link,
         "form-result",
         form.source,
+        {
+          title: form.content.title,
+          score: response.score,
+          maximum: response.maximum,
+          answers: response.results.map((result) => {
+            const question = form.content.questions.find(
+              (item) => item.id === result.questionId,
+            )!;
+            return {
+              question: question.text,
+              answer: Array.isArray(result.answer)
+                ? question.options
+                    .filter((o) => result.answer.includes(o.id))
+                    .map((o) => o.text)
+                    .join(" ; ")
+                : result.answer,
+              expected: question.options
+                .filter((o) => result.correctAnswers.includes(o.id))
+                .map((o) => o.text)
+                .join(" ; "),
+              feedback: result.feedback,
+              correct: result.correct,
+            };
+          }),
+        },
       );
     } catch {
       state = "failed";

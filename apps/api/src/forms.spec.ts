@@ -394,6 +394,18 @@ describe("localized response receipts", () => {
       expect.stringContaining("/forms/security-quiz-"),
       "form-result",
       "fr",
+      expect.objectContaining({
+        title: "Security quiz",
+        score: 0,
+        maximum: 1,
+        answers: [
+          expect.objectContaining({
+            answer: "Public",
+            expected: "Internal",
+            correct: false,
+          }),
+        ],
+      }),
     );
   });
   it("keeps the submitted response on email failure and retries without another submission", async () => {

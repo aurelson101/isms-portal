@@ -1,5 +1,6 @@
 "use client";
 import { use, useEffect, useState } from "react";
+import { useBranding } from "../../branding";
 import { useInterfaceLocale } from "../../i18n/use-locale";
 import { Questionnaire } from "../questionnaire";
 import {
@@ -23,6 +24,7 @@ export default function FormResponsePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const branding = useBranding();
   const [locale] = useInterfaceLocale();
   const [selected, setSelected] = useState<FormLocale | null>(null);
   const [data, setData] = useState<Participant | null>(null);
@@ -47,8 +49,13 @@ export default function FormResponsePage({
     };
   }, [id, locale, selected]);
   return (
-    <main className="forms-workspace">
-      <a href="/">ISMS Portal</a>
+    <main className="forms-workspace forms-participant">
+      <header className="forms-participant-header">
+        <a href="/">
+          {branding.logoDataUrl && <img src={branding.logoDataUrl} alt="" />}
+          <span>{branding.title}</span>
+        </a>
+      </header>
       {error ? (
         <p role="alert">{error}</p>
       ) : data ? (

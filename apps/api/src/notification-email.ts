@@ -110,6 +110,95 @@ const paragraphs = (text: string) =>
     )
     .join("");
 
+export type FormEmailResult = {
+  title: string;
+  score: number;
+  maximum: number;
+  answers: {
+    question: string;
+    answer: string;
+    expected: string;
+    feedback: string;
+    correct: boolean | null;
+  }[];
+};
+function formResultCards(
+  result: FormEmailResult,
+  language: "fr" | "en" | "es" | "sk",
+) {
+  const copy = {
+    fr: {
+      score: "Votre score",
+      question: "Question",
+      answer: "Votre réponse",
+      expected: "Bonne réponse",
+      correct: "Correct",
+      incorrect: "À revoir",
+      saved: "Réponse enregistrée",
+    },
+    en: {
+      score: "Your score",
+      question: "Question",
+      answer: "Your answer",
+      expected: "Correct answer",
+      correct: "Correct",
+      incorrect: "Review",
+      saved: "Answer recorded",
+    },
+    es: {
+      score: "Su puntuación",
+      question: "Pregunta",
+      answer: "Su respuesta",
+      expected: "Respuesta correcta",
+      correct: "Correcto",
+      incorrect: "Revisar",
+      saved: "Respuesta registrada",
+    },
+    sk: {
+      score: "Vaše skóre",
+      question: "Otázka",
+      answer: "Vaša odpoveď",
+      expected: "Správna odpoveď",
+      correct: "Správne",
+      incorrect: "Skontrolovať",
+      saved: "Odpoveď uložená",
+    },
+  }[language];
+  const score =
+    result.maximum > 0
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 28px;background:#edf5ff;border:1px solid #c9def8;border-radius:12px"><tr><td class="email-pad" style="padding:22px;text-align:center"><p style="margin:0 0 8px;font-size:15px;color:#365776">${copy.score}</p><p style="margin:0;font-size:36px;font-weight:bold;color:#0756b8">${result.score} <span style="font-size:22px;color:#52677f">/ ${result.maximum}</span></p></td></tr></table>`
+      : "";
+  return (
+    score +
+    result.answers
+      .map((entry, index) => {
+        const color =
+          entry.correct === null
+            ? "#0866d9"
+            : entry.correct
+              ? "#13734b"
+              : "#b42318";
+        const label =
+          entry.correct === null
+            ? copy.saved
+            : entry.correct
+              ? copy.correct
+              : copy.incorrect;
+        return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #d9e2ef;border-left:4px solid ${color};border-radius:8px;table-layout:fixed"><tr><td class="email-pad" style="padding:20px;word-break:break-word;overflow-wrap:anywhere"><p style="margin:0 0 8px;color:${color};font-size:13px;font-weight:bold">${copy.question} ${index + 1} · ${label}</p><h2 style="margin:0 0 16px;font-size:17px;line-height:1.55;color:#172b4d">${escapeHtml(entry.question)}</h2><p style="margin:0 0 12px;font-size:16px;line-height:1.65"><strong>${copy.answer}</strong><br>${lineBreaks(entry.answer || "—")}</p>${entry.correct === false ? `<p style="margin:0 0 12px;padding:12px;background:#edf8f2;color:#175a3c;font-size:16px;line-height:1.65"><strong>${copy.expected}</strong><br>${lineBreaks(entry.expected)}</p>` : ""}${entry.feedback ? `<p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #e5ebf2;font-size:15px;line-height:1.65;color:#52677f">${lineBreaks(entry.feedback)}</p>` : ""}</td></tr></table>`;
+      })
+      .join("")
+  );
+}
+function formEmailFrame(
+  title: string,
+  heading: string,
+  body: string,
+  footer: string,
+  language: string,
+) {
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)}</title><style>@media only screen and (max-width:600px){.email-outer{padding:12px 6px!important}.email-pad{padding:18px 14px!important}.email-title{font-size:22px!important}.email-cta{display:block!important;text-align:center!important;padding:16px!important}}body{margin:0!important}table{border-collapse:separate}a{overflow-wrap:anywhere}</style></head><body style="margin:0;padding:0;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#172b4d;-webkit-text-size-adjust:100%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="email-outer" align="center" style="padding:28px 12px"><!--[if mso]><table role="presentation" width="680"><tr><td><![endif]--><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;background:#fff;border:1px solid #d9e2ef;border-radius:14px;table-layout:fixed"><tr><td class="email-pad" style="padding:22px 28px;border-top:5px solid #0866d9;border-radius:14px 14px 0 0;font-size:14px;font-weight:bold;color:#0756b8">${escapeHtml(heading)}</td></tr><tr><td class="email-pad" style="padding:8px 28px 28px;word-break:break-word;overflow-wrap:anywhere"><h1 class="email-title" style="margin:0 0 18px;font-size:26px;line-height:1.4">${escapeHtml(title)}</h1>${body}</td></tr><tr><td class="email-pad" style="padding:20px 28px;background:#edf3fa;border-radius:0 0 14px 14px;font-size:13px;line-height:1.65;color:#52677f">${escapeHtml(footer)}</td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
+}
+
 function emailFrame(
   subject: string,
   heading: string,
@@ -137,6 +226,7 @@ export function notificationHtml(
   link = portalLink(),
   template: EmailTemplate = "service",
   language: "fr" | "en" | "es" | "sk" = "en",
+  formResult?: FormEmailResult,
 ) {
   const url = new URL(link);
   if (url.protocol !== "https:" || url.origin !== new URL(portalLink()).origin)
@@ -208,12 +298,11 @@ export function notificationHtml(
           },
         }[language],
       };
-    return emailFrame(
-      subject,
+    return formEmailFrame(
+      formResult?.title ?? subject,
       localized.heading,
-      "#0866d9",
-      `<p style="font-size:15px;line-height:1.6;color:#52677f">${escapeHtml(localized.intro)}</p><div style="font-size:15px;line-height:1.65">${paragraphs(text)}</div><table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td bgcolor="#0866d9" style="border-radius:8px"><a href="${href}" style="display:inline-block;padding:15px 24px;color:#fff;text-decoration:none;font-weight:bold">${escapeHtml(localized.action)}</a></td></tr></table><p style="font-size:12px;color:#52677f">${escapeHtml(localized.fallback)}<br><a href="${href}">${href}</a></p>`,
-      escapeHtml(localized.footer),
+      `<p style="font-size:16px;line-height:1.65;margin:0 0 20px;color:#52677f">${escapeHtml(localized.intro)}</p>${formResult ? formResultCards(formResult, language) : `<div style="font-size:16px;line-height:1.7">${paragraphs(text)}</div>`}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0"><tr><td bgcolor="#0866d9" style="border-radius:8px;text-align:center"><a class="email-cta" href="${href}" style="display:block;padding:17px 24px;color:#fff;text-decoration:none;font-size:16px;font-weight:bold">${escapeHtml(localized.action)}</a></td></tr></table><p style="font-size:13px;line-height:1.6;color:#52677f">${escapeHtml(localized.fallback)}<br><a href="${href}" style="color:#0756b8;word-break:break-all">${href}</a></p>`,
+      localized.footer,
       language,
     );
   }

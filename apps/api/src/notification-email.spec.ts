@@ -10,6 +10,43 @@ const templates: EmailTemplate[] = [
   "sensitive",
   "service",
 ];
+it("renders readable responsive result cards and escapes every answer", () => {
+  const html = notificationHtml(
+    "Results",
+    "Plain text fallback",
+    "https://isms.example.test/forms/test",
+    "form-result",
+    "fr",
+    {
+      title: "Classification",
+      score: 1,
+      maximum: 2,
+      answers: [
+        {
+          question: "First question",
+          answer: "<script>unsafe</script>",
+          expected: "Internal",
+          feedback: "Explain & protect",
+          correct: false,
+        },
+        {
+          question: "Second question",
+          answer: "Confidential",
+          expected: "Confidential",
+          feedback: "Well done",
+          correct: true,
+        },
+      ],
+    },
+  );
+  expect(html).toContain("max-width:680px");
+  expect(html).toContain("@media only screen");
+  expect(html).toContain("Votre score");
+  expect(html).toContain("Bonne réponse");
+  expect(html).not.toContain("<script>");
+  expect(html).toContain("&lt;script&gt;");
+  expect(html.match(/>Bonne réponse</gu)).toHaveLength(1);
+});
 beforeEach(() => vi.stubEnv("PUBLIC_URL", "https://isms.example.test"));
 afterEach(() => vi.unstubAllEnvs());
 

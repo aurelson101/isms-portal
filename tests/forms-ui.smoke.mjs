@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, mkdir } from "node:fs/promises";
+import ts from "typescript";
 import { chromium } from "@playwright/test";
 const origin = process.env.FORMS_TEST_URL || "http://127.0.0.1:3102";
 const template = JSON.parse(
@@ -181,6 +182,33 @@ await page.route("**/api/**", async (route) => {
   }
   await route.fulfill({ json: value });
 });
+async function responsive(name) {
+  await mkdir(new URL("../test-results/forms/", import.meta.url), {
+    recursive: true,
+  });
+  for (const width of [375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(100);
+    const dimensions = await page.evaluate(() => ({
+      content: document.documentElement.scrollWidth,
+      viewport: document.documentElement.clientWidth,
+    }));
+    assert.ok(
+      dimensions.content <= dimensions.viewport + 1,
+      `${name} overflows at ${width}: ${JSON.stringify(dimensions)}`,
+    );
+    if (width === 375) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: new URL(
+          `../test-results/forms/${name}-mobile.png`,
+          import.meta.url,
+        ).pathname.replace(/^\/([A-Z]:)/, "$1"),
+        fullPage: false,
+      });
+    }
+  }
+}
 async function answerQuestions() {
   for (const [i, q] of template.content.questions.entries())
     await page
@@ -269,6 +297,7 @@ try {
   assert.equal(createCalls, 2);
   assert.equal(form.content.title.endsWith(" (copie)"), true);
   assert.deepEqual(form.recipients, []);
+  await responsive("moderator");
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
     .getByText("Ajoutez au moins un destinataire avant de publier.", {
@@ -297,6 +326,9 @@ try {
   assert.equal(updateCalls, 1);
   assert.equal(form.status, "published");
   await page
+    .getByRole("radio", { name: "À une date précise", exact: true })
+    .check();
+  await page
     .getByLabel("Date et heure d’envoi", { exact: false })
     .fill("2027-01-15T10:30");
   await page
@@ -308,6 +340,18 @@ try {
     .getByRole("button", { name: "Annuler la programmation", exact: true })
     .click();
   assert.equal(form.scheduleState, "cancelled");
+  await page
+    .getByRole("radio", { name: "Envoyer maintenant", exact: true })
+    .check();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Envoyer maintenant", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Résultats et envois", exact: true })
+    .waitFor();
+  assert.equal(sendCalls, 1);
+
   await page
     .getByRole("button", { name: "Aperçu de l’e-mail", exact: true })
     .click();
@@ -321,6 +365,7 @@ try {
     .getByRole("button", { name: "Envoyer mes réponses", exact: true })
     .waitFor();
   assert.equal(await page.locator('input[type="radio"]:checked').count(), 0);
+  await responsive("participant");
   await answerQuestions();
   await page
     .getByLabel("Je confirme avoir lu le questionnaire.", { exact: true })
@@ -333,6 +378,7 @@ try {
     .waitFor();
   assert.ok(activity.openedAt);
   assert.ok(activity.acknowledgedAt);
+  await responsive("response");
   role = "admin";
   await page.goto(`${origin}/admin#forms`);
   await page
@@ -344,6 +390,7 @@ try {
     .getByRole("heading", { name: "Résultats et envois", exact: true })
     .waitFor();
   await page.getByText("Lectures confirmées", { exact: true }).waitFor();
+  await responsive("admin");
   await page
     .getByRole("button", { name: "Exporter les statistiques", exact: true })
     .waitFor();
@@ -382,7 +429,7 @@ try {
   await page
     .getByRole("heading", { name: "Résultats et envois", exact: true })
     .waitFor();
-  assert.equal(sendCalls, 1);
+  assert.equal(sendCalls, 2);
   assert.equal(form.status, "published");
   role = "reader";
   await page.goto(`${origin}/forms`);
@@ -393,6 +440,73 @@ try {
     await page.getByRole("button", { name: "Nouveau formulaire" }).count(),
     0,
   );
+  const source = await readFile(
+    new URL("../apps/api/src/notification-email.ts", import.meta.url),
+    "utf8",
+  );
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const exported = {};
+  new Function("exports", compiled)(exported);
+  const oldPublic = process.env.PUBLIC_URL;
+  process.env.PUBLIC_URL = "https://isms.example.test";
+  const receipt = {
+    title: "Test responsive — résultats du questionnaire",
+    score: 5,
+    maximum: 10,
+    answers: template.content.questions.map((q, index) => {
+      const correct = index % 2 === 0;
+      return {
+        question: q.text,
+        answer: q.options.find((o) =>
+          correct ? q.correct.includes(o.id) : !q.correct.includes(o.id),
+        ).text,
+        expected: q.options.find((o) => q.correct.includes(o.id)).text,
+        feedback: q.error,
+        correct,
+      };
+    }),
+  };
+  for (const kind of ["form", "form-result"]) {
+    const html = exported.notificationHtml(
+      kind === "form"
+        ? "Test responsive — invitation"
+        : "Résultats du questionnaire",
+      "Une invitation lisible sur mobile et ordinateur.",
+      "https://isms.example.test/forms/test-responsive",
+      kind,
+      "fr",
+      kind === "form-result" ? receipt : undefined,
+    );
+    const email = await context.newPage();
+    await email.setContent(html);
+    for (const width of [375, 768, 1440]) {
+      await email.setViewportSize({ width, height: 900 });
+      const size = await email.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+      }));
+      assert.ok(
+        size.width <= size.viewport + 1,
+        `${kind} email overflows at ${width}`,
+      );
+      if (width === 375)
+        await email.screenshot({
+          path: new URL(
+            `../test-results/forms/${kind}-email-mobile.png`,
+            import.meta.url,
+          ).pathname.replace(/^\/([A-Z]:)/, "$1"),
+          fullPage: false,
+        });
+    }
+    await email.close();
+  }
+  if (oldPublic === undefined) delete process.env.PUBLIC_URL;
+  else process.env.PUBLIC_URL = oldPublic;
   assert.deepEqual(errors, []);
   process.stdout.write(
     "PASS: native admin/moderator menus, templates, scored preview without recording, schedule/cancel, email preview, open/read tracking, participant response/receipt notice, statistics, archive/delete and role restrictions. APIs mocked; no email sent.\n",

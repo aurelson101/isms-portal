@@ -207,6 +207,7 @@ export function FormsPanel({
       { revision: saved.revision },
     );
     setForm(published);
+    setView("delivery");
     setList(await request<Summary[]>("admin/forms"));
     setNotice(
       t(
@@ -215,6 +216,26 @@ export function FormsPanel({
       ),
     );
     return published;
+  };
+  const sendNow = async () => {
+    if (!form) return;
+    if (form.scheduleState === "pending") {
+      const current = await request<PortalForm>(
+        `admin/forms/${form.id}/schedule`,
+        "PUT",
+        { revision: form.revision, at: null, timezone },
+      );
+      setForm(current);
+    }
+    setResults(await request<Results>(`admin/forms/${form.id}/send`, "POST"));
+    setView("results");
+    setPreview(false);
+    setNotice(
+      t(
+        "Envois traités. Consultez le statut de chaque destinataire ci-dessous.",
+        "Sending processed. Check each recipient status below.",
+      ),
+    );
   };
   const displayed = form?.content;
   const editingLocale = form?.source ?? "fr";
@@ -398,6 +419,16 @@ export function FormsPanel({
                     {t("Tester le formulaire", "Test the form")}
                   </button>
                   <button
+                    disabled={busy || !form.id || form.status === "draft"}
+                    className={view === "delivery" ? "active" : ""}
+                    onClick={() => {
+                      setView("delivery");
+                      setPreview(false);
+                    }}
+                  >
+                    {t("Envoi et lien", "Sending and link")}
+                  </button>
+                  <button
                     disabled={!form.id || dirty}
                     className={view === "email" ? "active" : ""}
                     onClick={() => {
@@ -578,7 +609,8 @@ export function FormsPanel({
                                       })
                                     }
                                   />
-                                  <input
+                                  <textarea
+                                    rows={2}
                                     maxLength={1000}
                                     value={o.text}
                                     aria-label={t(
@@ -910,35 +942,6 @@ export function FormsPanel({
                       <>
                         <button
                           disabled={busy}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `${t("Envoyer ce questionnaire à", "Send this questionnaire to")} ${form.recipients.length} ${t("destinataire(s) ?", "recipient(s)?")}`,
-                              )
-                            )
-                              void run(async () => {
-                                setResults(
-                                  await request<Results>(
-                                    `admin/forms/${form.id}/send`,
-                                    "POST",
-                                  ),
-                                );
-                                setNotice(
-                                  t(
-                                    "Envois traités. Consultez le statut de chaque destinataire ci-dessous.",
-                                    "Sending processed. Check each recipient status below.",
-                                  ),
-                                );
-                              });
-                          }}
-                        >
-                          {t(
-                            "Envoyer les invitations / réessayer les échecs",
-                            "Send invitations / retry failures",
-                          )}
-                        </button>
-                        <button
-                          disabled={busy}
                           onClick={() =>
                             void run(async () => {
                               setForm(
@@ -958,7 +961,9 @@ export function FormsPanel({
                     )}
                   </div>
                 </div>
-                {(view === "edit" || view === "results") && (
+                {(view === "delivery" ||
+                  view === "edit" ||
+                  view === "results") && (
                   <FormDelivery
                     form={form}
                     locale={locale}
@@ -968,7 +973,8 @@ export function FormsPanel({
                     setSendDate={setSendDate}
                     timezone={timezone}
                     onAction={run}
-                    showSchedule={view === "edit"}
+                    showSchedule={view === "delivery"}
+                    onSendNow={sendNow}
                     onChanged={async (next) => {
                       setForm(next);
                       setDirty(false);

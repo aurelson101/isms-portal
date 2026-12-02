@@ -41,22 +41,30 @@ export function Questionnaire({
       void onActivity?.("started").catch(() => undefined);
     }
   };
+  const answered = content.questions.filter((q) => {
+    const value = answers[q.id];
+    return Array.isArray(value) ? value.length > 0 : Boolean(value?.trim());
+  }).length;
   return (
-    <section className="form-card">
-      <label>
-        {t("Langue du questionnaire", "Questionnaire language")}
-        <select
-          value={locale}
-          disabled={busy || Boolean(submission)}
-          onChange={(e) => onLanguage(e.target.value as FormLocale)}
-        >
-          {available.map((l) => (
-            <option key={l} value={l}>
-              {languages[l]}
-            </option>
-          ))}
-        </select>
-      </label>
+    <section className="form-card form-questionnaire">
+      {available.length === 1 ? (
+        <p className="form-language-badge">{languages[locale]}</p>
+      ) : (
+        <label>
+          {t("Langue du questionnaire", "Questionnaire language")}
+          <select
+            value={locale}
+            disabled={busy || Boolean(submission)}
+            onChange={(e) => onLanguage(e.target.value as FormLocale)}
+          >
+            {available.map((l) => (
+              <option key={l} value={l}>
+                {languages[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <h1>{content.title}</h1>
       <p className="form-description">{content.description}</p>
       <p>
@@ -65,6 +73,19 @@ export function Questionnaire({
           "Questions marked * are required.",
         )}
       </p>
+      {!submission && (
+        <div className="form-progress">
+          <span>
+            {answered} / {content.questions.length}{" "}
+            {t("questions complétées", "questions completed")}
+          </span>
+          <progress
+            max={content.questions.length}
+            value={answered}
+            aria-label={t("Progression", "Progress")}
+          />
+        </div>
+      )}
       {preview && (
         <p role="status">
           {t(
@@ -106,6 +127,28 @@ export function Questionnaire({
         onSubmit={async (event) => {
           event.preventDefault();
           if (!onSubmit) return;
+          const missing = content.questions.find((q) => {
+            const value = answers[q.id];
+            return (
+              q.required &&
+              !(Array.isArray(value)
+                ? value.length
+                : typeof value === "string" && value.trim())
+            );
+          });
+          if (missing) {
+            setError(
+              t(
+                "Répondez à toutes les questions obligatoires avant de continuer.",
+                "Answer all required questions before continuing.",
+              ),
+            );
+            document
+              .getElementById(`question-${missing.id}`)
+              ?.querySelector<HTMLElement>("input, textarea")
+              ?.focus();
+            return;
+          }
           setBusy(true);
           setError("");
           try {
@@ -124,6 +167,7 @@ export function Questionnaire({
           return (
             <fieldset
               key={q.id}
+              id={`question-${q.id}`}
               disabled={busy || closed || Boolean(submission)}
               className="form-question"
             >
@@ -136,7 +180,19 @@ export function Questionnaire({
                   </small>
                 )}
               </legend>
-              {q.type === "text" ? (
+              {submission ? (
+                <div className="form-answer-summary">
+                  <span>{t("Votre réponse", "Your answer")}</span>
+                  <p>
+                    {Array.isArray(value)
+                      ? q.options
+                          .filter((o) => value.includes(o.id))
+                          .map((o) => o.text)
+                          .join(" ; ") || "—"
+                      : value || "—"}
+                  </p>
+                </div>
+              ) : q.type === "text" ? (
                 <textarea
                   maxLength={4000}
                   required={q.required}
@@ -165,7 +221,7 @@ export function Questionnaire({
                         );
                       }}
                     />
-                    {o.text}
+                    <span>{o.text}</span>
                   </label>
                 ))
               )}
@@ -217,7 +273,7 @@ export function Questionnaire({
           </label>
         )}
         {!submission && !closed && (
-          <button type="submit" disabled={busy}>
+          <button className="form-submit" type="submit" disabled={busy}>
             {busy
               ? t("Enregistrement…", "Saving…")
               : preview
