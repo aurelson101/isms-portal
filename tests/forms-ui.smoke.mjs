@@ -23,7 +23,10 @@ let role = "moderator",
   form,
   submitted,
   activity = {},
-  previewCalls = 0;
+  previewCalls = 0,
+  createCalls = 0,
+  updateCalls = 0,
+  sendCalls = 0;
 const id = "00000000-0000-0000-0000-000000000001";
 const makeSubmission = (answers, preview = false) => ({
   username: preview ? "preview" : "person@example.test",
@@ -103,6 +106,7 @@ await page.route("**/api/**", async (route) => {
       ? [{ id, title: form.content.title, status: form.status }]
       : [];
   else if (path === "/api/admin/forms" && method === "POST") {
+    createCalls++;
     form = {
       ...route.request().postDataJSON(),
       id,
@@ -116,7 +120,18 @@ await page.route("**/api/**", async (route) => {
     value = makeSubmission(route.request().postDataJSON().answers, true);
   } else if (path === `/api/admin/forms/${id}/results`) value = result();
   else if (path === `/api/admin/forms/${id}` && method === "GET") value = form;
-  else if (path === `/api/admin/forms/${id}` && method === "DELETE") {
+  else if (path === `/api/admin/forms/${id}` && method === "PUT") {
+    updateCalls++;
+    form = {
+      ...form,
+      ...route.request().postDataJSON(),
+      revision: form.revision + 1,
+    };
+    value = form;
+  } else if (path.endsWith("/send")) {
+    sendCalls++;
+    value = result();
+  } else if (path === `/api/admin/forms/${id}` && method === "DELETE") {
     form = null;
     value = { deleted: true };
   } else if (path.endsWith("/publish")) {
@@ -233,11 +248,40 @@ try {
   await page
     .getByRole("button", { name: "Ajouter les destinataires", exact: true })
     .click();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Dupliquer", exact: true })
+      .isEnabled(),
+    true,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Publier", exact: true })
+      .isEnabled(),
+    true,
+  );
+  await page.getByRole("button", { name: "Dupliquer", exact: true }).click();
   await page
-    .getByRole("button", { name: "Enregistrer le brouillon", exact: true })
+    .getByText("Copie enregistrée. Choisissez ses destinataires.", {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(createCalls, 2);
+  assert.equal(form.content.title.endsWith(" (copie)"), true);
+  assert.deepEqual(form.recipients, []);
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  await page
+    .getByText("Ajoutez au moins un destinataire avant de publier.", {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(form.status, "draft");
+  await page
+    .getByLabel("Ou ajouter un ou plusieurs e-mails", { exact: false })
+    .fill("person@example.test");
+  await page
+    .getByRole("button", { name: "Ajouter les destinataires", exact: true })
     .click();
-  await page.getByText("Questionnaire enregistré.", { exact: true }).waitFor();
-  assert.deepEqual(form.languages, ["fr"]);
   await page.mouse.move(0, 0);
   await page.waitForTimeout(200);
   assert.equal(
@@ -250,6 +294,8 @@ try {
   await page
     .getByText("Publié. Vous pouvez envoyer les invitations.", { exact: true })
     .waitFor();
+  assert.equal(updateCalls, 1);
+  assert.equal(form.status, "published");
   await page
     .getByLabel("Date et heure d’envoi", { exact: false })
     .fill("2027-01-15T10:30");
@@ -320,6 +366,24 @@ try {
     .click();
   await page.getByText("Aucun questionnaire.", { exact: true }).waitFor();
   assert.equal(form, null);
+  await page
+    .getByRole("button", { name: "Classification — Français (10 questions)" })
+    .click();
+  await page
+    .getByLabel("Ou ajouter un ou plusieurs e-mails", { exact: false })
+    .fill("person@example.test");
+  await page
+    .getByRole("button", { name: "Ajouter les destinataires", exact: true })
+    .click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Publier et envoyer", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Résultats et envois", exact: true })
+    .waitFor();
+  assert.equal(sendCalls, 1);
+  assert.equal(form.status, "published");
   role = "reader";
   await page.goto(`${origin}/forms`);
   await page

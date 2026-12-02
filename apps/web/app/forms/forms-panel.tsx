@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { translate } from "../i18n/translate";
 import { useInterfaceLocale } from "../i18n/use-locale";
 import {
@@ -54,6 +54,11 @@ export function FormsPanel({
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error)
+      errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [error]);
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(false);
   const [results, setResults] = useState<Results | null>(null);
@@ -94,7 +99,7 @@ export function FormsPanel({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
     setNotice("");
@@ -166,8 +171,8 @@ export function FormsPanel({
     setError("");
     setNotice("");
   };
-  const save = async () => {
-    if (!form) return;
+  const save = async (): Promise<PortalForm> => {
+    if (!form) throw new Error("No form selected");
     const saved = await request<PortalForm>(
       form.id ? `admin/forms/${form.id}` : "admin/forms",
       form.id ? "PUT" : "POST",
@@ -184,6 +189,32 @@ export function FormsPanel({
     setDirty(false);
     setList(await request<Summary[]>("admin/forms"));
     setNotice(t("Questionnaire enregistré.", "Questionnaire saved."));
+    return saved;
+  };
+  const publish = async () => {
+    if (!form) throw new Error("No form selected");
+    if (!form.recipients.length)
+      throw new Error(
+        t(
+          "Ajoutez au moins un destinataire avant de publier.",
+          "Add at least one recipient before publishing.",
+        ),
+      );
+    const saved = dirty || !form.id ? await save() : form;
+    const published = await request<PortalForm>(
+      `admin/forms/${saved.id}/publish`,
+      "POST",
+      { revision: saved.revision },
+    );
+    setForm(published);
+    setList(await request<Summary[]>("admin/forms"));
+    setNotice(
+      t(
+        "Publié. Vous pouvez envoyer les invitations.",
+        "Published. You can send invitations.",
+      ),
+    );
+    return published;
   };
   const displayed = form?.content;
   const editingLocale = form?.source ?? "fr";
@@ -244,7 +275,7 @@ export function FormsPanel({
         <h1>{t("Formulaires et questionnaires", "Forms and quizzes")}</h1>
       </header>
       {error && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" ref={errorRef}>
           {error}
         </p>
       )}
@@ -771,23 +802,52 @@ export function FormsPanel({
                 <div hidden={view !== "edit"}>
                   <div className="form-toolbar">
                     <button
-                      disabled={busy || dirty}
-                      onClick={() => {
-                        const copy = {
-                          ...structuredClone(form),
-                          id: "",
-                          revision: 0,
-                          status: "draft" as const,
-                          recipients: [],
-                        };
-                        setForm(copy);
-                        setView("edit");
-                        setTestResult(null);
-                        setSendDate("");
-                        setDirty(true);
-                        setPreview(false);
-                        setResults(null);
-                      }}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const source =
+                            draft && (dirty || !form.id) ? await save() : form;
+                          const suffix = {
+                            fr: " (copie)",
+                            en: " (copy)",
+                            es: " (copia)",
+                            sk: " (kópia)",
+                          }[source.source];
+                          const copy = await request<PortalForm>(
+                            "admin/forms",
+                            "POST",
+                            {
+                              source: source.source,
+                              languages: [source.source],
+                              content: {
+                                ...structuredClone(source.content),
+                                title:
+                                  source.content.title.slice(
+                                    0,
+                                    200 - suffix.length,
+                                  ) + suffix,
+                              },
+                              translations: {},
+                              recipients: [],
+                            },
+                          );
+                          setForm(copy);
+                          setFilter("active");
+                          setView("edit");
+                          setTestResult(null);
+                          setSendDate("");
+                          setDirty(false);
+                          setPreview(false);
+                          setResults(null);
+                          setList(await request<Summary[]>("admin/forms"));
+                          setNotice(
+                            t(
+                              "Copie enregistrée. Choisissez ses destinataires.",
+                              "Copy saved. Choose its recipients.",
+                            ),
+                          );
+                        })
+                      }
                     >
                       {t("Dupliquer", "Duplicate")}
                     </button>
@@ -800,26 +860,39 @@ export function FormsPanel({
                           {t("Enregistrer le brouillon", "Save draft")}
                         </button>
                         <button
-                          disabled={busy || dirty || !form.id}
-                          onClick={() =>
-                            void run(async () => {
-                              const f = await request<PortalForm>(
-                                `admin/forms/${form.id}/publish`,
-                                "POST",
-                                { revision: form.revision },
-                              );
-                              setForm(f);
-                              setList(await request<Summary[]>("admin/forms"));
-                              setNotice(
-                                t(
-                                  "Publié. Vous pouvez envoyer les invitations.",
-                                  "Published. You can send invitations.",
-                                ),
-                              );
-                            })
-                          }
+                          disabled={busy}
+                          onClick={() => void run(publish)}
                         >
                           {t("Publier", "Publish")}
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `${t("Publier et envoyer à", "Publish and send to")} ${form.recipients.length} ${t("destinataire(s) ?", "recipient(s)?")}`,
+                              )
+                            )
+                              void run(async () => {
+                                const published = await publish();
+                                setResults(
+                                  await request<Results>(
+                                    `admin/forms/${published.id}/send`,
+                                    "POST",
+                                  ),
+                                );
+                                setView("results");
+                                setPreview(false);
+                                setNotice(
+                                  t(
+                                    "Envois traités. Consultez le statut de chaque destinataire ci-dessous.",
+                                    "Sending processed. Check each recipient status below.",
+                                  ),
+                                );
+                              });
+                          }}
+                        >
+                          {t("Publier et envoyer", "Publish and send")}
                         </button>
                       </>
                     )}

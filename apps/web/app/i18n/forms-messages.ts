@@ -1,4 +1,10 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Add at least one recipient before publishing.":
+    "Añada al menos un destinatario antes de publicar.",
+  "Copy saved. Choose its recipients.":
+    "Copia guardada. Elija sus destinatarios.",
+  "Publish and send to": "Publicar y enviar a",
+  "Publish and send": "Publicar y enviar",
   "An opening records the form loading for a signed-in recipient. Reading is voluntarily confirmed; it does not prove complete reading or opening the email.":
     "Una apertura registra la carga del formulario por un destinatario conectado. La lectura se confirma voluntariamente; no demuestra una lectura completa ni la apertura del correo.",
   "Answer the questionnaire": "Responder al cuestionario",
@@ -135,6 +141,12 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Add at least one recipient before publishing.":
+    "Pred zverejnením pridajte aspoň jedného príjemcu.",
+  "Copy saved. Choose its recipients.":
+    "Kópia bola uložená. Vyberte jej príjemcov.",
+  "Publish and send to": "Zverejniť a odoslať",
+  "Publish and send": "Zverejniť a odoslať",
   "An opening records the form loading for a signed-in recipient. Reading is voluntarily confirmed; it does not prove complete reading or opening the email.":
     "Otvorenie zaznamenáva načítanie formulára prihláseným príjemcom. Čítanie sa potvrdzuje dobrovoľne; nedokazuje úplné prečítanie ani otvorenie e-mailu.",
   "Answer the questionnaire": "Vyplniť dotazník",
