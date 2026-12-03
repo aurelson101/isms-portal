@@ -52,25 +52,34 @@ function QuestionnaireHistory() {
     };
   }, [selected]);
 
-  function select(id: string | null) {
+  function select(id: string) {
     setError("");
     setAnswer(null);
     const url = new URL(window.location.href);
-    if (id) url.searchParams.set("id", id);
-    else url.searchParams.delete("id");
+    url.searchParams.set("id", id);
     window.history.replaceState(null, "", url);
   }
 
+  const renderActions = (position: "top" | "bottom") => (
+    <nav
+      className="form-completion-actions"
+      data-position={position}
+      aria-label={t("Navigation", "Navigation")}
+    >
+      <a className="form-completion-primary" href="/">
+        {t("Retour à l’accueil", "Back to home")}
+      </a>
+      {selected && (
+        <a href="/profile/questionnaires">
+          {t("Retour à mes réponses", "Back to my answers")}
+        </a>
+      )}
+    </nav>
+  );
+
   return (
     <main className="forms-workspace forms-participant">
-      <nav className="form-toolbar" aria-label={t("Navigation", "Navigation")}>
-        <a href="/">{t("Retour à l’accueil", "Back to home")}</a>
-        {selected && (
-          <button type="button" onClick={() => select(null)}>
-            {t("Retour à mes réponses", "Back to my answers")}
-          </button>
-        )}
-      </nav>
+      {renderActions("top")}
       {error && <p role="alert">{error}</p>}
       {selected ? (
         answer ? (
@@ -115,6 +124,7 @@ function QuestionnaireHistory() {
           )}
         </section>
       )}
+      {selected && answer && renderActions("bottom")}
     </main>
   );
 }

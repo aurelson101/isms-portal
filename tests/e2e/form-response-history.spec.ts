@@ -125,4 +125,22 @@ test("a participant can return home and reopen their submitted answers", async (
   );
   await savedAnswer.click();
   await expect(page.getByText("My saved feedback")).toBeVisible();
+  for (const position of ["top", "bottom"]) {
+    const actions = page.locator(
+      `.form-completion-actions[data-position="${position}"]`,
+    );
+    const home = actions.getByRole("link", { name: "Back to home" });
+    await expect(home).toHaveAttribute("href", "/");
+    await expect(
+      actions.getByRole("link", { name: "Back to my answers" }),
+    ).toHaveAttribute("href", "/profile/questionnaires");
+    expect((await home.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await page
+    .locator('.form-completion-actions[data-position="bottom"]')
+    .getByRole("link", { name: "Back to my answers" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Workplace survey" }),
+  ).toBeVisible();
 });
