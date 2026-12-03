@@ -64,10 +64,26 @@ test("a participant can return home and reopen their submitted answers", async (
     .getByRole("textbox", { name: "Your feedback" })
     .fill("My saved feedback");
   await page.getByRole("button", { name: "Submit my answers" }).click();
+  for (const position of ["top", "bottom"]) {
+    const actions = page.locator(
+      `.form-completion-actions[data-position="${position}"]`,
+    );
+    const home = actions.getByRole("link", { name: "Back to home" });
+    await expect(home).toHaveAttribute("href", "/");
+    await expect(
+      actions.getByRole("link", { name: "My questionnaire answers" }),
+    ).toHaveAttribute("href", "/profile/questionnaires");
+    expect((await home.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  const bottomActions = page.locator(
+    '.form-completion-actions[data-position="bottom"]',
+  );
   await expect(
-    page.getByRole("link", { name: "Back to home" }),
-  ).toHaveAttribute("href", "/");
-  await page.getByRole("link", { name: "My questionnaire answers" }).click();
+    bottomActions.getByRole("link", { name: "Back to home" }),
+  ).toBeFocused();
+  await bottomActions
+    .getByRole("link", { name: "My questionnaire answers" })
+    .click();
   await page.getByRole("button", { name: "Workplace survey" }).click();
   await expect(page.getByText("My saved feedback")).toBeVisible();
   await expect(

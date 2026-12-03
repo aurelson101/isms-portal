@@ -266,6 +266,41 @@
   max-height: 42px;
   object-fit: contain;
 }
+.form-completion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block: 16px;
+}
+.form-completion-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--forms-accent-dark);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--forms-accent-dark);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.form-completion-actions a:hover {
+  background: var(--forms-tint);
+}
+.form-completion-actions a.form-completion-primary {
+  background: var(--forms-accent);
+  color: #fff;
+}
+.form-completion-actions a.form-completion-primary:hover {
+  background: var(--forms-accent-dark);
+}
+@media (max-width: 480px) {
+  .form-completion-actions a {
+    flex: 1 1 100%;
+  }
+}
 .form-questionnaire {
   border-top: 5px solid var(--forms-accent, #03787c);
   padding: clamp(20px, 4vw, 40px);

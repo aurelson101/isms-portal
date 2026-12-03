@@ -36,10 +36,14 @@ export default function FormResponsePage({
   const [selected, setSelected] = useState<FormLocale | null>(null);
   const [data, setData] = useState<Participant | null>(null);
   const [error, setError] = useState("");
-  const completionActions = useRef<HTMLElement>(null);
+  const completionButton = useRef<HTMLAnchorElement>(null);
+  const focusOnCompletion = useRef(false);
   const completed = Boolean(data?.submission);
   useEffect(() => {
-    if (completed) completionActions.current?.focus();
+    if (completed && focusOnCompletion.current) {
+      focusOnCompletion.current = false;
+      completionButton.current?.focus();
+    }
   }, [completed]);
   useEffect(() => {
     let active = true;
@@ -60,6 +64,33 @@ export default function FormResponsePage({
       active = false;
     };
   }, [id, locale, selected]);
+  const renderCompletionActions = (position: "top" | "bottom") => (
+    <nav
+      className="form-completion-actions"
+      data-position={position}
+      aria-label={translate(
+        locale,
+        "Après le questionnaire",
+        "After the questionnaire",
+      )}
+    >
+      <a
+        href="/"
+        className="form-completion-primary"
+        ref={position === "bottom" ? completionButton : undefined}
+      >
+        {translate(locale, "Retour à l’accueil", "Back to home")}
+      </a>
+      <a href="/profile/questionnaires">
+        {translate(
+          locale,
+          "Mes réponses aux questionnaires",
+          "My questionnaire answers",
+        )}
+      </a>
+    </nav>
+  );
+
   return (
     <main className="forms-workspace forms-participant">
       <header className="forms-participant-header">
@@ -68,29 +99,7 @@ export default function FormResponsePage({
           <span>{branding.title}</span>
         </a>
       </header>
-      {data?.submission && (
-        <nav
-          ref={completionActions}
-          tabIndex={-1}
-          className="form-toolbar"
-          aria-label={translate(
-            locale,
-            "Après le questionnaire",
-            "After the questionnaire",
-          )}
-        >
-          <a href="/">
-            {translate(locale, "Retour à l’accueil", "Back to home")}
-          </a>
-          <a href="/profile/questionnaires">
-            {translate(
-              locale,
-              "Mes réponses aux questionnaires",
-              "My questionnaire answers",
-            )}
-          </a>
-        </nav>
-      )}
+      {completed && renderCompletionActions("top")}
       {error ? (
         <p role="alert">{error}</p>
       ) : data ? (
@@ -127,12 +136,14 @@ export default function FormResponsePage({
               "POST",
               { locale: data.locale, answers },
             );
+            focusOnCompletion.current = true;
             setData((current) => current && { ...current, submission });
           }}
         />
       ) : (
         <p aria-busy="true">…</p>
       )}
+      {completed && renderCompletionActions("bottom")}
     </main>
   );
 }
