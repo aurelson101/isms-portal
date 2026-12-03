@@ -19,6 +19,7 @@ import {
   pushManagementSection,
   requestFormsNavigation,
 } from "../forms/forms-navigation";
+import { FormsHelp } from "../forms/forms-help";
 import { FormsPanel } from "../forms/forms-panel";
 import { MetadataForm, VersionForm } from "./document-forms";
 import { ManagementViewToggle, useManagementView } from "../management-view";
@@ -269,6 +270,7 @@ export default function ModeratorPage() {
           "import",
           "sensitive",
           "forms",
+          "help",
           "permissions",
         ].includes(section)
           ? section
@@ -610,6 +612,7 @@ export default function ModeratorPage() {
                 "account",
                 t("Mon profil", "My profile"),
                 [
+                  ["help", "documents", t("Aide", "Help")],
                   [
                     "permissions",
                     "rules",
@@ -955,6 +958,12 @@ export default function ModeratorPage() {
             }}
           />
         </section>
+        {activeSection === "help" && (
+          <section className="forms-workspace">
+            <h2>{t("Aide", "Help")}</h2>
+            <FormsHelp locale={locale} open />
+          </section>
+        )}
         {activeSection === "forms" && (
           <section id="moderator-forms">
             <FormsPanel embedded interfaceLocale={locale} />

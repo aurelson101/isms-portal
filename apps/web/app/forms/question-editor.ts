@@ -6,6 +6,7 @@ export function copyQuestion(question: Question): Question {
   );
   return {
     ...question,
+    ...(question.condition ? { condition: { ...question.condition } } : {}),
     id: crypto.randomUUID(),
     options: question.options.map((option) => ({
       ...option,
@@ -25,6 +26,16 @@ export function moveQuestion(
   if (index < 0 || target < 0 || target >= questions.length) return questions;
   const next = [...questions];
   [next[index], next[target]] = [next[target], next[index]];
+  if (
+    next.some(
+      (question, index) =>
+        question.condition &&
+        !next
+          .slice(0, index)
+          .some((parent) => parent.id === question.condition!.questionId),
+    )
+  )
+    return questions;
   return next;
 }
 

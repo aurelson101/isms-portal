@@ -1194,3 +1194,31 @@
     width: 100%;
   }
 }
+
+.forms-workspace
+  :is(button, input, select, textarea, summary, a):focus-visible {
+  outline: 3px solid #005b5e;
+  outline-offset: 3px;
+}
+.form-question[aria-invalid="true"] {
+  border: 2px solid #a4262c;
+}
+.forms-workspace .form-rating .form-choice {
+  display: inline-flex;
+  margin: 8px;
+  padding: 12px;
+  min-height: 48px;
+}
+.forms-workspace .forms-error-link {
+  background: transparent;
+  color: #a4262c;
+  text-decoration: underline;
+  border: 0;
+  text-align: left;
+}
+.forms-options > label {
+  margin: 12px 0;
+}
+.forms-follow-up:empty {
+  display: none;
+}

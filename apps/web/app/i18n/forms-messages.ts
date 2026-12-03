@@ -1,4 +1,51 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  Reminder: "Recordatorio",
+  "Optional settings: enable reminders with preview, a deadline, progress saving and a campaign name for session comparison. Questions can depend on an earlier choice. Date, dropdown and five-star rating are available under Type. Required-field errors link to the affected field.":
+    "Opciones: recordatorios con vista previa, fecha límite, guardar progreso y nombre de campaña para comparar sesiones. Las preguntas pueden depender de una opción anterior. Tipo incluye fecha, lista desplegable y cinco estrellas. Los errores obligatorios enlazan al campo afectado.",
+
+  "Allow saving and resuming progress after signing in":
+    "Permitir guardar y retomar el progreso tras iniciar sesión",
+  "Allow targeted reminders with preview before sending":
+    "Permitir recordatorios dirigidos con vista previa",
+  "Always show": "Mostrar siempre",
+  "Campaign comparison": "Comparación de campañas",
+  "Campaign for comparing sessions (optional)":
+    "Campaña para comparar sesiones (opcional)",
+  "Choose an answer": "Elija una respuesta",
+  "Compare sessions": "Comparar sesiones",
+  Deadline: "Fecha límite",
+  "Display condition": "Condición de visualización",
+  Dropdown: "Lista desplegable",
+  Failures: "Errores",
+  "Five-star rating": "Valoración de cinco estrellas",
+  Form: "Formulario",
+  "Form options": "Opciones del formulario",
+  "Invalidated conditions were removed. Review questions before publishing.":
+    "Se eliminaron las condiciones no válidas. Revise las preguntas antes de publicar.",
+  "Only invited non-respondents whose invitation was accepted. At most one reminder attempt per person every 24 hours.":
+    "Solo invitados sin respuesta cuya invitación fue aceptada. Un intento de recordatorio por persona cada 24 horas como máximo.",
+  "Optional response deadline": "Fecha límite de respuesta opcional",
+  Participation: "Participación",
+  "Prepare a reminder": "Preparar un recordatorio",
+  "Progress saved. You can resume after signing in.":
+    "Progreso guardado. Puede continuar tras iniciar sesión.",
+  "Questions to review": "Preguntas para revisar",
+  "Reminder preview": "Vista previa del recordatorio",
+  "Save my progress": "Guardar mi progreso",
+  "Send reminder": "Enviar recordatorio",
+  "Send this reminder to the displayed recipients?":
+    "¿Enviar este recordatorio a los destinatarios mostrados?",
+  "Show this question if (optional)": "Mostrar esta pregunta si (opcional)",
+  "Up to 20 sessions. Compare equivalent questionnaires and populations.":
+    "Hasta 20 sesiones. Compare cuestionarios y poblaciones equivalentes.",
+  "Use the same campaign name for forms to compare. Set conditions on individual questions; new field types are available under Type.":
+    "Use el mismo nombre de campaña en los formularios a comparar. Configure las condiciones por pregunta; los nuevos campos están en Tipo.",
+  "Without a date: no automatic closure. After the deadline, no new response is accepted.":
+    "Sin fecha no hay cierre automático. Tras el plazo no se aceptan nuevas respuestas.",
+  "Your saved progress has been restored.":
+    "Se ha restaurado su progreso guardado.",
+  "recipient(s)": "destinatario(s)",
+
   Yes: "Sí",
   No: "No",
   "Create a draft or adapt an example. Each form has one language; duplicate it to prepare another language version.":
@@ -223,6 +270,52 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  Reminder: "Pripomenutie",
+  "Optional settings: enable reminders with preview, a deadline, progress saving and a campaign name for session comparison. Questions can depend on an earlier choice. Date, dropdown and five-star rating are available under Type. Required-field errors link to the affected field.":
+    "Voliteľné nastavenia: pripomenutia s náhľadom, termín, uloženie priebehu a názov kampane na porovnanie relácií. Otázky môžu závisieť od predchádzajúcej odpovede. Typ obsahuje dátum, rozbaľovací zoznam a päť hviezdičiek. Chyby povinných polí odkazujú na príslušné pole.",
+
+  "Allow saving and resuming progress after signing in":
+    "Povoliť uloženie a pokračovanie po prihlásení",
+  "Allow targeted reminders with preview before sending":
+    "Povoliť cielené pripomenutia s náhľadom",
+  "Always show": "Vždy zobraziť",
+  "Campaign comparison": "Porovnanie kampane",
+  "Campaign for comparing sessions (optional)":
+    "Kampaň na porovnanie relácií (voliteľné)",
+  "Choose an answer": "Vyberte odpoveď",
+  "Compare sessions": "Porovnať relácie",
+  Deadline: "Termín",
+  "Display condition": "Podmienka zobrazenia",
+  Dropdown: "Rozbaľovací zoznam",
+  Failures: "Chyby",
+  "Five-star rating": "Hodnotenie piatimi hviezdičkami",
+  Form: "Formulár",
+  "Form options": "Možnosti formulára",
+  "Invalidated conditions were removed. Review questions before publishing.":
+    "Neplatné podmienky boli odstránené. Pred publikovaním skontrolujte otázky.",
+  "Only invited non-respondents whose invitation was accepted. At most one reminder attempt per person every 24 hours.":
+    "Iba pozvaní bez odpovede s prijatou pozvánkou. Najviac jeden pokus o pripomenutie na osobu za 24 hodín.",
+  "Optional response deadline": "Voliteľný termín odpovede",
+  Participation: "Účasť",
+  "Prepare a reminder": "Pripraviť pripomenutie",
+  "Progress saved. You can resume after signing in.":
+    "Priebeh bol uložený. Po prihlásení môžete pokračovať.",
+  "Questions to review": "Otázky na kontrolu",
+  "Reminder preview": "Náhľad pripomenutia",
+  "Save my progress": "Uložiť priebeh",
+  "Send reminder": "Odoslať pripomenutie",
+  "Send this reminder to the displayed recipients?":
+    "Odoslať toto pripomenutie zobrazeným príjemcom?",
+  "Show this question if (optional)": "Zobraziť otázku ak (voliteľné)",
+  "Up to 20 sessions. Compare equivalent questionnaires and populations.":
+    "Najviac 20 relácií. Porovnávajte podobné dotazníky a skupiny.",
+  "Use the same campaign name for forms to compare. Set conditions on individual questions; new field types are available under Type.":
+    "Pre porovnávané formuláre použite rovnaký názov kampane. Podmienky nastavte pri otázkach; nové typy polí sú v položke Typ.",
+  "Without a date: no automatic closure. After the deadline, no new response is accepted.":
+    "Bez dátumu sa formulár automaticky neuzavrie. Po termíne sa nové odpovede neprijímajú.",
+  "Your saved progress has been restored.": "Uložený priebeh bol obnovený.",
+  "recipient(s)": "príjemcov",
+
   Yes: "Áno",
   No: "Nie",
   "Create a draft or adapt an example. Each form has one language; duplicate it to prepare another language version.":

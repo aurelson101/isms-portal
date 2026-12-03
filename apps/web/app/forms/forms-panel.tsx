@@ -17,6 +17,7 @@ import { readFormLocation } from "./forms-navigation";
 import { useFormNavigation } from "./use-form-navigation";
 import { RecipientSearch } from "./recipient-search";
 import { matchesSearch } from "./forms-insights";
+import { FormOptions } from "./form-options";
 import { FormsHelp } from "./forms-help";
 import { choicePreset } from "./question-editor";
 import { copyQuestion, moveQuestion } from "./question-editor";
@@ -227,6 +228,7 @@ export function FormsPanel({
         content: form.content,
         translations: form.translations,
         recipients: form.recipients,
+        settings: form.settings,
       },
     );
     navigation.navigate({ kind: "form", id: saved.id, view }, true);
@@ -327,7 +329,30 @@ export function FormsPanel({
   const displayed = form?.content;
   const editingLocale = form?.source ?? "fr";
   const updateContent = (c: Content) => {
-    if (form) changed({ ...form, content: c, translations: {} });
+    const questions = c.questions.map((q, index) => {
+      if (
+        !q.condition ||
+        c.questions
+          .slice(0, index)
+          .some(
+            (parent) =>
+              parent.id === q.condition!.questionId &&
+              parent.options.some(
+                (option) => option.id === q.condition!.optionId,
+              ),
+          )
+      )
+        return q;
+      setNotice(
+        t(
+          "Les conditions devenues invalides ont été retirées. Vérifiez les questions avant publication.",
+          "Invalidated conditions were removed. Review questions before publishing.",
+        ),
+      );
+      return { ...q, condition: undefined };
+    });
+    if (form)
+      changed({ ...form, content: { ...c, questions }, translations: {} });
   };
   const updateQuestion = (index: number, patch: Partial<Question>) => {
     if (displayed)
@@ -602,6 +627,12 @@ export function FormsPanel({
                       )}
                     </p>
                   </fieldset>
+                  <FormOptions
+                    form={form}
+                    locale={locale}
+                    disabled={busy || !draft}
+                    onChange={changed}
+                  />
                   {!displayed ? (
                     <p>…</p>
                   ) : (
@@ -764,12 +795,23 @@ export function FormsPanel({
                                     type,
                                     correct: [],
                                     options:
-                                      type === "text"
+                                      type === "text" || type === "date"
                                         ? []
-                                        : q.options.length
-                                          ? q.options
-                                          : newQuestion().options,
-                                    points: type === "text" ? 0 : 1,
+                                        : type === "rating"
+                                          ? [1, 2, 3, 4, 5].map((value) => ({
+                                              id: crypto.randomUUID(),
+                                              text: `${value} ★`,
+                                            }))
+                                          : q.options.length
+                                            ? q.options
+                                            : newQuestion().options,
+                                    points: ["text", "date", "rating"].includes(
+                                      type,
+                                    )
+                                      ? 0
+                                      : 1,
+                                    success: "",
+                                    error: "",
                                   });
                                 }}
                               >
@@ -778,6 +820,15 @@ export function FormsPanel({
                                 </option>
                                 <option value="multiple">
                                   {t("Choix multiples", "Multiple choices")}
+                                </option>
+                                <option value="dropdown">
+                                  {t("Liste déroulante", "Dropdown")}
+                                </option>
+                                <option value="date">
+                                  {t("Date", "Date")}
+                                </option>
+                                <option value="rating">
+                                  {t("Note sur 5 étoiles", "Five-star rating")}
                                 </option>
                                 <option value="text">
                                   {t("Texte libre", "Free text")}
@@ -803,7 +854,10 @@ export function FormsPanel({
                                 type="number"
                                 min={0}
                                 max={100}
-                                disabled={!sourceEditing || q.type === "text"}
+                                disabled={
+                                  !sourceEditing ||
+                                  ["text", "date", "rating"].includes(q.type)
+                                }
                                 value={q.points}
                                 onChange={(e) =>
                                   updateQuestion(index, {
@@ -813,7 +867,50 @@ export function FormsPanel({
                               />
                             </label>
                           </div>
-                          {q.type !== "text" && (
+                          <label>
+                            {t(
+                              "Afficher cette question si (facultatif)",
+                              "Show this question if (optional)",
+                            )}
+                            <select
+                              aria-label={t(
+                                "Condition d’affichage",
+                                "Display condition",
+                              )}
+                              value={
+                                q.condition
+                                  ? `${q.condition.questionId}:${q.condition.optionId}`
+                                  : ""
+                              }
+                              onChange={(e) => {
+                                const [questionId, optionId] =
+                                  e.target.value.split(":");
+                                updateQuestion(index, {
+                                  condition: questionId
+                                    ? { questionId, optionId }
+                                    : undefined,
+                                });
+                              }}
+                            >
+                              <option value="">
+                                {t("Toujours afficher", "Always show")}
+                              </option>
+                              {displayed.questions
+                                .slice(0, index)
+                                .flatMap((parent) =>
+                                  parent.options.map((option) => (
+                                    <option
+                                      key={`${parent.id}:${option.id}`}
+                                      value={`${parent.id}:${option.id}`}
+                                    >
+                                      {parent.text || "…"} →{" "}
+                                      {option.text || "…"}
+                                    </option>
+                                  )),
+                                )}
+                            </select>
+                          </label>
+                          {!["text", "date", "rating"].includes(q.type) && (
                             <>
                               <p>
                                 {t(
@@ -892,7 +989,10 @@ export function FormsPanel({
                                 <div className="form-option-editor" key={o.id}>
                                   <input
                                     type={
-                                      q.type === "single" ? "radio" : "checkbox"
+                                      q.type === "single" ||
+                                      q.type === "dropdown"
+                                        ? "radio"
+                                        : "checkbox"
                                     }
                                     name={`correct-${q.id}`}
                                     checked={q.correct.includes(o.id)}
@@ -901,7 +1001,8 @@ export function FormsPanel({
                                     onChange={(e) =>
                                       updateQuestion(index, {
                                         correct:
-                                          q.type === "single"
+                                          q.type === "single" ||
+                                          q.type === "dropdown"
                                             ? [o.id]
                                             : e.target.checked
                                               ? [...q.correct, o.id]
@@ -1128,6 +1229,7 @@ export function FormsPanel({
                               },
                               translations: {},
                               recipients: [],
+                              settings: { ...source.settings, closesAt: null },
                             },
                           );
                           navigation.navigate({

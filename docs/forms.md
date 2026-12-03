@@ -14,7 +14,12 @@ for another language. Changing the interface language does not translate questio
 A form supports up to 50 questions, each with a required/optional setting:
 
 - Single choice or multiple choices, with 2–10 options.
-- Free text, unscored.
+- Free text and calendar dates, unscored. Dates are validated on the server.
+- Dropdown lists (one selection) and five-star ratings (unscored).
+- Optional display conditions based on an option in an earlier question. Hidden
+  branches are excluded from required-answer validation and score maximums. Cycles,
+  forward references and unknown options are rejected. Changing a parent choice
+  can clear invalid conditions; review the notification before publishing.
 - Yes/No, True/False and five-level Satisfaction presets. Applying a preset to
   existing choices requires confirmation, assigns new option identifiers, resets
   points to zero and clears the previous correction and feedback.
@@ -65,7 +70,7 @@ exports. Global indicators and charts continue to describe the entire form.
 Exports use UTF-8 BOM, semicolon-separated quoted cells and spreadsheet formula
 protection. Treat them as personal data and distribute only to authorized people.
 An opening means an authenticated form page load, not an email-open event; a read
-confirmation is self-declared. No automatic reminder or pass threshold is implied.
+confirmation is self-declared. No pass threshold is implied. Optional features are disabled on existing forms.
 
 ## Troubleshooting
 
@@ -83,5 +88,39 @@ confirmation is self-declared. No automatic reminder or pass threshold is implie
 it does not send mail. `forms-insights.spec.ts`, `question-editor.spec.ts` and
 `forms-navigation.spec.ts` cover counts, search matching, presets and navigation.
 Live frontend health checks complement these tests; they are not mailbox delivery
-proof. Future options: conditional branching, explicit response deadlines and
-configurable reminders for non-respondents.
+proof.
+
+## Optional campaign controls
+
+Configure **Form options** while preparing the draft. Publishing freezes content
+and options; duplicate a published form to prepare another campaign session.
+
+1. Enable targeted reminders to expose **Prepare a reminder** in Results. The
+   preview lists only non-respondents with a provider-accepted invitation. Review
+   the recipients, then confirm sending. Eligibility is checked again on the server.
+   At most one reminder attempt per recipient is allowed in 24 hours, including
+   failed or uncertain attempts. Reminders are manual; they are not sent merely
+   because the option is checked. Provider acceptance is not delivery proof.
+2. Set an optional response deadline in the displayed local timezone. The API
+   rejects submissions immediately after the deadline; the worker marks the form
+   closed on its next pass. Invitations cannot be scheduled after that date. The
+   deadline appears on the form and in invitations (Europe/Paris in email).
+3. Set per-question display conditions. A child only appears when its parent is
+   visible and its selected answers contain the configured option. Changing a
+   parent answer clears answers in hidden branches.
+4. Select date, dropdown or five-star rating in Type. Satisfaction remains a
+   five-choice preset. Use single or multiple choices for scored quizzes.
+5. Set the same optional campaign name on related forms and use Compare sessions
+   in Results. Up to 20 sessions show recipient counts, participation and average
+   score. Only compare equivalent questionnaires and populations. Questions to
+   review lists up to three scored questions with the lowest correct-answer rates.
+6. Enable saving progress to offer an explicit Save my progress button. Draft
+   answers are stored on the server for the signed-in invited account, restored
+   after reconnection, and removed after submission or form deletion. They are
+   not submitted responses and do not count as completions. No browser storage is
+   used. Required-field errors link to their questions; keyboard focus indicators,
+   legends, labels and accessible controls are always present.
+
+Administrators and moderators use the same FormsPanel, options, results and API
+permissions. Both have a help entry using shared form instructions. Administrative
+identity, server and global configuration menus remain role restricted.

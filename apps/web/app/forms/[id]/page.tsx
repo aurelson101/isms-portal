@@ -17,6 +17,12 @@ type Participant = {
   locale: FormLocale;
   content: Content;
   submission: Submission | null;
+  closesAt?: string | null;
+  saveProgress?: boolean;
+  draftAnswers?: {
+    locale: string;
+    answers: Record<string, string | string[]>;
+  } | null;
 };
 export default function FormResponsePage({
   params,
@@ -60,12 +66,28 @@ export default function FormResponsePage({
         <p role="alert">{error}</p>
       ) : data ? (
         <Questionnaire
-          key={data.id}
+          key={`${data.id}-${data.locale}`}
           content={data.content}
           locale={data.locale}
           available={data.languages}
           onLanguage={setSelected}
           submission={data.submission}
+          closesAt={data.closesAt}
+          initialAnswers={
+            data.draftAnswers?.locale === data.locale
+              ? data.draftAnswers.answers
+              : undefined
+          }
+          onSaveProgress={
+            data.saveProgress
+              ? async (answers) => {
+                  await request(`forms/${id}/draft`, "PUT", {
+                    locale: data.locale,
+                    answers,
+                  });
+                }
+              : undefined
+          }
           onActivity={async (event) => {
             await request(`forms/${id}/activity`, "POST", { event });
           }}

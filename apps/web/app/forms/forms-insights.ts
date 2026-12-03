@@ -60,3 +60,22 @@ export function formInsights(form: PortalForm, results: Results) {
     })),
   };
 }
+
+export function visibleQuestions(
+  questions: Question[],
+  answers: Record<string, unknown>,
+) {
+  const visible = new Set<string>();
+  return questions.filter((q) => {
+    const condition = q.condition;
+    const show =
+      !condition ||
+      (visible.has(condition.questionId) &&
+        Array.isArray(answers[condition.questionId]) &&
+        (answers[condition.questionId] as unknown[]).includes(
+          condition.optionId,
+        ));
+    if (show) visible.add(q.id);
+    return show;
+  });
+}

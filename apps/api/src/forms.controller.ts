@@ -24,6 +24,7 @@ class FormDto {
   @Allow() content?: unknown;
   @Allow() translations?: unknown;
   @Allow() recipients?: unknown;
+  @Allow() settings?: unknown;
 }
 class RevisionDto {
   @IsInt() @Min(1) revision!: number;
@@ -106,6 +107,27 @@ export class FormsAdminController {
     await this.audit.record(req, "form.send", `form:${id}`, "success");
     return result;
   }
+  @Get(":id/reminders") reminderPreview(@Param("id") id: string) {
+    return this.forms.reminderPreview(id);
+  }
+  @Post(":id/reminders") async remind(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: FormDto,
+  ) {
+    const result = await this.forms.remind(id, body.recipients);
+    await this.audit.record(
+      req,
+      "form.remind",
+      `form:${id}`,
+      "success",
+      result,
+    );
+    return result;
+  }
+  @Get(":id/comparison") comparison(@Param("id") id: string) {
+    return this.forms.comparison(id);
+  }
   @Get(":id/results") results(@Param("id") id: string) {
     return this.forms.results(id);
   }
@@ -176,6 +198,13 @@ export class FormsParticipantController {
     @Query("locale") selected?: string,
   ) {
     return this.forms.participant(id, req.identity.username, selected);
+  }
+  @Put(":id/draft") saveDraft(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: SubmissionDto,
+  ) {
+    return this.forms.saveDraft(id, req.identity.username, body);
   }
   @Post(":id/responses")
   async submit(

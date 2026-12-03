@@ -1,4 +1,5 @@
 "use client";
+import { FormFollowUp } from "./form-follow-up";
 import { useState } from "react";
 import { formInsights, matchesSearch, questionStats } from "./forms-insights";
 import { translate } from "../i18n/translate";
@@ -130,6 +131,7 @@ export function FormsResults({
           </button>
         )}
       </div>
+      <FormFollowUp key={form.id} form={form} locale={locale} />
       {stats && (
         <div className="form-stat-grid">
           {[
@@ -289,6 +291,28 @@ export function FormsResults({
           </tbody>
         </table>
       </div>
+      <section className="form-question">
+        <h3>{t("Questions à revoir", "Questions to review")}</h3>
+        <ol>
+          {form.content.questions
+            .filter((q) => q.points > 0)
+            .map((q) => ({ ...q, measured: questionStats(q, results) }))
+            .filter((q) => q.measured.answers > 0)
+            .sort(
+              (a, b) =>
+                a.measured.correct / a.measured.answers -
+                b.measured.correct / b.measured.answers,
+            )
+            .slice(0, 3)
+            .map((q) => (
+              <li key={q.id}>
+                {q.text} —{" "}
+                {Math.round((100 * q.measured.correct) / q.measured.answers)}%{" "}
+                {t("bonnes réponses", "correct answers")}
+              </li>
+            ))}
+        </ol>
+      </section>
       {form.content.questions.map((question, index) => {
         const q = { ...question, ...questionStats(question, results) };
         return (

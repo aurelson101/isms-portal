@@ -12,6 +12,8 @@ import { AlertDeliveryService } from "./alert-delivery.service";
 import { notificationHtml, portalLink } from "./notification-email";
 import {
   content,
+  expired,
+  formSettings,
   grade,
   locale,
   object,
@@ -124,6 +126,7 @@ export class FormsService {
       throw new BadRequestException("Create a separate form for each language");
     const translations = {};
     const emails = recipients(body.recipients);
+    const settings = formSettings(body.settings);
     return this.locked(formId, async (db) => {
       const existing = await db.applicationSetting.findUnique({
         where: { key: prefix + formId },
@@ -155,6 +158,7 @@ export class FormsService {
         content: c,
         translations,
         recipients: emails,
+        settings,
         status: "draft",
         createdBy: previous?.createdBy ?? username,
         createdAt: previous?.createdAt ?? now,
@@ -175,6 +179,8 @@ export class FormsService {
           : f.status !== "published")
       )
         throw new ConflictException("Invalid form state");
+      if (status === "published" && expired(f))
+        throw new ConflictException("Response deadline has passed");
       if (status === "published" && !f.recipients.length)
         throw new BadRequestException("Select at least one recipient");
       const next = {
@@ -192,7 +198,10 @@ export class FormsService {
   }
   invitation(f: PortalForm) {
     const link = portalLink(`/forms/${f.slug || f.id}`);
-    const text = `${f.content.description}\n\n${f.content.questions.length} ${{ fr: "questions", en: "questions", es: "preguntas", sk: "otázok" }[f.source]}`;
+    const deadline = f.settings?.closesAt
+      ? `\n${{ fr: "Date limite", en: "Deadline", es: "Fecha límite", sk: "Termín" }[f.source]}: ${new Date(f.settings.closesAt).toLocaleString(f.source, { timeZone: "Europe/Paris", timeZoneName: "short" })}`
+      : "";
+    const text = `${f.content.description}${deadline}\n\n${f.content.questions.length} ${{ fr: "questions", en: "questions", es: "preguntas", sk: "otázok" }[f.source]}`;
     return {
       subject: f.content.title,
       text,
@@ -202,8 +211,10 @@ export class FormsService {
   }
   async send(id: string, scheduled = false) {
     const f = await this.read(id);
-    if (f.status !== "published")
-      throw new ConflictException("Publish before sending");
+    if (f.status !== "published" || expired(f))
+      throw new ConflictException(
+        "Publish before sending or check the response deadline",
+      );
     if (
       !scheduled &&
       (f.scheduleState === "sending" ||
@@ -217,7 +228,8 @@ export class FormsService {
     for (const email of f.recipients) {
       const deliveryKey = `forms.delivery.${id}.${hash(email)}`;
       const claimed = await this.locked(id, async (db) => {
-        if ((await this.read(id, db)).status !== "published") return false;
+        const current = await this.read(id, db);
+        if (current.status !== "published" || expired(current)) return false;
         const row = await db.applicationSetting.findUnique({
           where: { key: deliveryKey },
         });
@@ -309,7 +321,13 @@ export class FormsService {
           : null,
         questions: f.content.questions.map((q) => {
           const answers = responses.flatMap((r) =>
-            r.results.filter((result) => result.questionId === q.id),
+            r.results.filter(
+              (result) =>
+                result.questionId === q.id &&
+                (Array.isArray(result.answer)
+                  ? result.answer.length > 0
+                  : result.answer.trim().length > 0),
+            ),
           );
           return {
             id: q.id,
@@ -346,9 +364,11 @@ export class FormsService {
           where: {
             OR: [
               { key: prefix + id },
-              ...["response", "delivery", "activity"].map((kind) => ({
-                key: { startsWith: `forms.${kind}.${id}.` },
-              })),
+              ...["response", "delivery", "activity", "draft", "reminder"].map(
+                (kind) => ({
+                  key: { startsWith: `forms.${kind}.${id}.` },
+                }),
+              ),
             ],
           },
         });
@@ -405,6 +425,14 @@ export class FormsService {
         f.scheduleState === "sending"
       )
         throw new ConflictException("Publish and reload before scheduling");
+      if (
+        at !== null &&
+        f.settings?.closesAt &&
+        Date.parse(at as string) >= Date.parse(f.settings.closesAt)
+      )
+        throw new BadRequestException(
+          "Schedule invitations before the response deadline",
+        );
       const accepted = await db.applicationSetting.findMany({
         where: { key: { startsWith: `forms.delivery.${id}.` } },
         take: 200,
@@ -435,6 +463,21 @@ export class FormsService {
     });
     for (const row of rows) {
       const f = row.value as unknown as PortalForm;
+      if (f.status === "published" && expired(f, now)) {
+        await this.locked(f.id, async (db) => {
+          const current = await this.read(f.id, db);
+          if (current.status === "published" && expired(current, now))
+            await this.put(db, prefix + f.id, {
+              ...current,
+              status: "closed",
+              scheduledAt: null,
+              scheduleState: "cancelled",
+              revision: current.revision + 1,
+              updatedAt: new Date(now).toISOString(),
+            });
+        });
+        continue;
+      }
       if (
         f.status !== "published" ||
         f.scheduleState !== "pending" ||
@@ -534,7 +577,18 @@ export class FormsService {
     const c = selected === f.source ? f.content : f.translations[selected]!;
     return {
       id,
-      status: f.status,
+      status: f.status === "published" && expired(f) ? "closed" : f.status,
+      closesAt: f.settings?.closesAt ?? null,
+      saveProgress: f.settings?.saveProgress === true,
+      draftAnswers: f.settings?.saveProgress
+        ? ((
+            await this.prisma.applicationSetting.findUnique({
+              where: {
+                key: `forms.draft.${id}.${hash(username.trim().toLowerCase())}`,
+              },
+            })
+          )?.value as { locale?: string; answers?: unknown } | null)
+        : null,
       languages: f.languages,
       locale: selected,
       content: participantContent(c),
@@ -547,7 +601,7 @@ export class FormsService {
     const submission = await this.locked(id, async (db) => {
       const f = await this.read(id, db);
       this.authorize(f, username);
-      if (f.status !== "published")
+      if (f.status !== "published" || expired(f))
         throw new ConflictException("Form is closed");
       const selected = locale(body.locale);
       if (!f.languages.includes(selected))
@@ -565,6 +619,13 @@ export class FormsService {
         ...grade(c, body.answers),
       };
       await this.put(db, key, submission);
+      await db.applicationSetting.deleteMany({
+        where: {
+          OR: [
+            { key: `forms.draft.${id}.${hash(username.trim().toLowerCase())}` },
+          ],
+        },
+      });
       return submission;
     });
     const receiptState = await this.sendReceipt(id, username).catch(
@@ -721,5 +782,160 @@ export class FormsService {
       const id = row.key.slice("forms.response.".length).split(".")[0];
       await this.sendReceipt(id, response.username).catch(() => undefined);
     }
+  }
+  async saveDraft(id: string, username: string, raw: unknown) {
+    const original = await this.read(id);
+    const body = object(raw);
+    return this.locked(original.id, async (db) => {
+      const f = await this.read(original.id, db);
+      this.authorize(f, username);
+      if (!f.settings?.saveProgress || f.status !== "published" || expired(f))
+        throw new ConflictException("Progress saving unavailable");
+      if (locale(body.locale) !== f.source)
+        throw new BadRequestException("Language unavailable");
+      const user = username.trim().toLowerCase();
+      if (
+        await db.applicationSetting.findUnique({
+          where: { key: `forms.response.${f.id}.${hash(user)}` },
+        })
+      )
+        throw new ConflictException("Response already submitted");
+      const partial = {
+        ...f.content,
+        questions: f.content.questions.map((q) => ({ ...q, required: false })),
+      };
+      const answers = Object.fromEntries(
+        grade(partial, body.answers).results.map((item) => [
+          item.questionId,
+          item.answer,
+        ]),
+      );
+      await this.put(db, `forms.draft.${f.id}.${hash(user)}`, {
+        locale: f.source,
+        answers,
+      });
+      return { saved: true };
+    });
+  }
+  async reminderPreview(id: string) {
+    const f = await this.read(id);
+    if (!f.settings?.reminders || f.status !== "published" || expired(f))
+      throw new ConflictException("Reminders unavailable");
+    const data = await this.results(id);
+    const history = await this.prisma.applicationSetting.findMany({
+      where: { key: { startsWith: `forms.reminder.${id}.` } },
+      take: 200,
+    });
+    const recent = new Set(
+      history
+        .filter(
+          (row) =>
+            Date.parse((row.value as { at: string }).at) >
+            Date.now() - 86400000,
+        )
+        .map((row) => (row.value as { email: string }).email),
+    );
+    return {
+      recipients: f.recipients.filter(
+        (email) =>
+          !data.responses.some((r) => r.username === email) &&
+          data.deliveries.some(
+            (d) => d.email === email && d.status === "accepted",
+          ) &&
+          !recent.has(email),
+      ),
+      cooldownHours: 24,
+    };
+  }
+  async remind(id: string, requested: unknown) {
+    const selected = recipients(requested);
+    const preview = await this.reminderPreview(id);
+    const f = await this.read(id);
+    const invitation = this.invitation(f);
+    let sent = 0,
+      failed = 0;
+    for (const email of preview.recipients.filter((email) =>
+      selected.includes(email),
+    )) {
+      const key = `forms.reminder.${id}.${hash(email)}`;
+      const claimed = await this.locked(id, async (db) => {
+        const current = await this.read(id, db);
+        if (
+          !current.settings?.reminders ||
+          current.status !== "published" ||
+          expired(current)
+        )
+          return false;
+        if (
+          await db.applicationSetting.findUnique({
+            where: { key: `forms.response.${id}.${hash(email)}` },
+          })
+        )
+          return false;
+        const previous = await db.applicationSetting.findUnique({
+          where: { key },
+        });
+        if (
+          previous &&
+          Date.parse((previous.value as { at: string }).at) >
+            Date.now() - 86400000
+        )
+          return false;
+        await this.put(db, key, {
+          email,
+          status: "sending",
+          at: new Date().toISOString(),
+        });
+        return true;
+      });
+      if (!claimed) continue;
+      let status = "accepted";
+      try {
+        await this.alerts.sendPreferredTo(
+          [email],
+          `${{ fr: "Rappel", en: "Reminder", es: "Recordatorio", sk: "Pripomenutie" }[f.source]} — ${f.content.title}`,
+          invitation.text,
+          invitation.link,
+          "form",
+          f.source,
+        );
+        sent++;
+      } catch {
+        status = "failed";
+        failed++;
+      }
+      await this.put(this.prisma, key, {
+        email,
+        status,
+        at: new Date().toISOString(),
+      });
+    }
+    return { sent, failed };
+  }
+  async comparison(id: string) {
+    const current = await this.read(id);
+    const campaign = current.settings?.campaign;
+    if (!campaign) return [];
+    const rows = await this.prisma.applicationSetting.findMany({
+      where: {
+        key: { startsWith: prefix },
+        value: { path: ["settings", "campaign"], equals: campaign },
+      },
+      take: 20,
+      orderBy: { updatedAt: "desc" },
+    });
+    return Promise.all(
+      rows
+        .filter(
+          (row) =>
+            (row.value as unknown as PortalForm).settings?.campaign ===
+            campaign,
+        )
+        .map(async (row) => {
+          const form = row.value as unknown as PortalForm;
+          const result = await this.results(form.id);
+          return { id: form.id, title: form.content.title, ...result.stats };
+        }),
+    );
   }
 }

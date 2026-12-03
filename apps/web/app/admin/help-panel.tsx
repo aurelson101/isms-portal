@@ -551,7 +551,7 @@ const topics: Array<{ target: HelpTarget; title: Text; paragraphs: Text[] }> = [
 ];
 
 const configuration: Record<HelpTarget, { steps: Text[]; check: Text }> = {
-  forms: { steps: formsHelpSteps.slice(0, 4), check: formsHelpSteps[5] },
+  forms: { steps: formsHelpSteps.slice(0, 4), check: formsHelpSteps[6] },
   sensitive: {
     steps: [
       [
@@ -1103,7 +1103,7 @@ const technicalExamples: Record<
     steps: formsHelpSteps.slice(3, 5),
     values:
       "Language: FR / EN / ES / SK | Recipients: 1–200 | Questions: 1–50 | Choices: 2–10",
-    warning: formsHelpSteps[5],
+    warning: formsHelpSteps[6],
   },
   sensitive: {
     steps: [

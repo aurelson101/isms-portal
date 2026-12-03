@@ -4,7 +4,8 @@ export const formLocales = ["fr", "en", "es", "sk"] as const;
 export type FormLocale = (typeof formLocales)[number];
 export type Question = {
   id: string;
-  type: "single" | "multiple" | "text";
+  type: "single" | "multiple" | "text" | "date" | "dropdown" | "rating";
+  condition?: { questionId: string; optionId: string };
   text: string;
   required: boolean;
   points: number;
@@ -27,6 +28,12 @@ export type PortalForm = {
   content: FormContent;
   translations: Partial<Record<FormLocale, FormContent>>;
   recipients: string[];
+  settings?: {
+    reminders: boolean;
+    closesAt: string | null;
+    saveProgress: boolean;
+    campaign: string;
+  };
   status: "draft" | "published" | "closed" | "archived";
   archivedFrom?: "draft" | "published" | "closed";
   scheduledAt?: string | null;
@@ -72,7 +79,9 @@ export function content(value: unknown): FormContent {
   const questions = data.questions.map((raw): Question => {
     const q = object(raw);
     if (
-      !["single", "multiple", "text"].includes(String(q.type)) ||
+      !["single", "multiple", "text", "date", "dropdown", "rating"].includes(
+        String(q.type),
+      ) ||
       typeof q.required !== "boolean"
     )
       throw new BadRequestException("Invalid question type or requirement");
@@ -96,12 +105,15 @@ export function content(value: unknown): FormContent {
     )
       throw new BadRequestException("Invalid correct answers");
     if (
-      q.type === "text"
+      q.type === "text" || q.type === "date"
         ? options.length || correct.length || q.points !== 0
         : options.length < 2 ||
           options.length > 10 ||
           (q.points !== 0 && !correct.length) ||
-          (q.type === "single" && correct.length > 1)
+          (["single", "dropdown", "rating"].includes(String(q.type)) &&
+            correct.length > 1) ||
+          (q.type === "rating" &&
+            (options.length !== 5 || q.points !== 0 || correct.length))
     )
       throw new BadRequestException(
         "Check choices, correct answers and points",
@@ -116,10 +128,31 @@ export function content(value: unknown): FormContent {
       correct,
       success: text(q.success, 2000),
       error: text(q.error, 2000),
+      ...(q.condition == null
+        ? {}
+        : {
+            condition: {
+              questionId: identifier(object(q.condition).questionId),
+              optionId: identifier(object(q.condition).optionId),
+            },
+          }),
     };
   });
   if (new Set(questions.map((q) => q.id)).size !== questions.length)
     throw new BadRequestException("Duplicate question");
+  for (const [index, q] of questions.entries()) {
+    if (!q.condition) continue;
+    const parent = questions
+      .slice(0, index)
+      .find((item) => item.id === q.condition!.questionId);
+    if (
+      !parent ||
+      !parent.options.some((option) => option.id === q.condition!.optionId)
+    )
+      throw new BadRequestException(
+        "Conditions must refer to an option in an earlier question",
+      );
+  }
   return {
     title: text(data.title, 200, true),
     description: text(data.description, 4000),
@@ -147,6 +180,7 @@ export function validateTranslation(source: FormContent, value: unknown) {
       id: q.id,
       type: q.type,
       required: q.required,
+      condition: q.condition,
       points: q.points,
       correct: q.correct,
       options: q.options.map((o) => o.id),
@@ -174,10 +208,19 @@ export function grade(c: FormContent, value: unknown) {
     Object.keys(answers).some((key) => !c.questions.some((q) => q.id === key))
   )
     throw new BadRequestException("Unknown question");
-  const results = c.questions.map((q) => {
-    const raw = answers[q.id] ?? (q.type === "text" ? "" : []);
-    if (q.type === "text") {
+  const active = visibleQuestions(c.questions, answers);
+  const results = active.map((q) => {
+    const raw = answers[q.id] ?? (["text", "date"].includes(q.type) ? "" : []);
+    if (q.type === "text" || q.type === "date") {
       const answer = text(raw, 4000);
+      if (
+        q.type === "date" &&
+        answer &&
+        (!/^\d{4}-\d{2}-\d{2}$/u.test(answer) ||
+          !Number.isFinite(Date.parse(answer)) ||
+          new Date(answer).toISOString().slice(0, 10) !== answer)
+      )
+        throw new BadRequestException("Invalid date answer");
       if (q.required && !answer)
         throw new BadRequestException("Complete all required questions");
       return {
@@ -195,7 +238,7 @@ export function grade(c: FormContent, value: unknown) {
         (id) => typeof id !== "string" || !q.options.some((o) => o.id === id),
       ) ||
       new Set(raw).size !== raw.length ||
-      (q.type === "single" && raw.length > 1)
+      (["single", "dropdown", "rating"].includes(q.type) && raw.length > 1)
     )
       throw new BadRequestException("Invalid answer");
     if (q.required && !raw.length)
@@ -215,7 +258,51 @@ export function grade(c: FormContent, value: unknown) {
   });
   return {
     score: results.reduce((sum, r) => sum + r.earned, 0),
-    maximum: c.questions.reduce((sum, q) => sum + q.points, 0),
+    maximum: active.reduce((sum, q) => sum + q.points, 0),
     results,
   };
 }
+
+export function visibleQuestions(
+  questions: Question[],
+  answers: Record<string, unknown>,
+) {
+  const visible = new Set<string>();
+  return questions.filter((q) => {
+    const condition = q.condition;
+    const show =
+      !condition ||
+      (visible.has(condition.questionId) &&
+        Array.isArray(answers[condition.questionId]) &&
+        (answers[condition.questionId] as unknown[]).includes(
+          condition.optionId,
+        ));
+    if (show) visible.add(q.id);
+    return show;
+  });
+}
+export function formSettings(
+  value: unknown,
+): NonNullable<PortalForm["settings"]> {
+  const settings = value === undefined ? {} : object(value);
+  for (const key of ["reminders", "saveProgress"])
+    if (settings[key] !== undefined && typeof settings[key] !== "boolean")
+      throw new BadRequestException("Invalid form option");
+  const closesAt =
+    settings.closesAt == null ? null : text(settings.closesAt, 40, true);
+  if (
+    closesAt &&
+    (!Number.isFinite(Date.parse(closesAt)) ||
+      Date.parse(closesAt) <= Date.now())
+  )
+    throw new BadRequestException("Choose a future response deadline");
+  return {
+    reminders: settings.reminders === true,
+    saveProgress: settings.saveProgress === true,
+    closesAt: closesAt ? new Date(closesAt).toISOString() : null,
+    campaign:
+      settings.campaign === undefined ? "" : text(settings.campaign, 120),
+  };
+}
+export const expired = (form: PortalForm, now = Date.now()) =>
+  Boolean(form.settings?.closesAt && Date.parse(form.settings.closesAt) <= now);

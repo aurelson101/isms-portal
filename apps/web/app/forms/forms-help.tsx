@@ -8,6 +8,10 @@ export const formsHelpTitle: [string, string] = [
 ];
 export const formsHelpSteps: [string, string][] = [
   [
+    "Options facultatives : activez les relances avec aperçu, une date limite, la reprise de progression et un nom de campagne pour comparer les sessions. Les questions peuvent dépendre d’un choix précédent. Date, liste déroulante et note sur 5 étoiles sont disponibles dans Type. Les erreurs obligatoires proposent un accès au champ concerné.",
+    "Optional settings: enable reminders with preview, a deadline, progress saving and a campaign name for session comparison. Questions can depend on an earlier choice. Date, dropdown and five-star rating are available under Type. Required-field errors link to the affected field.",
+  ],
+  [
     "Créez un brouillon ou adaptez un exemple. Un formulaire correspond à une langue ; dupliquez-le pour préparer une autre version linguistique.",
     "Create a draft or adapt an example. Each form has one language; duplicate it to prepare another language version.",
   ],
@@ -32,9 +36,15 @@ export const formsHelpSteps: [string, string][] = [
     "Accepted by Microsoft Graph does not guarantee delivery. An opening records access to the form, not opening the email; reading is self-declared. Responses and exports contain personal data: limit their distribution.",
   ],
 ];
-export function FormsHelp({ locale }: { locale: FormLocale }) {
+export function FormsHelp({
+  locale,
+  open,
+}: {
+  locale: FormLocale;
+  open?: boolean;
+}) {
   return (
-    <details className="forms-inline-help">
+    <details className="forms-inline-help" open={open}>
       <summary>
         {translate(
           locale,

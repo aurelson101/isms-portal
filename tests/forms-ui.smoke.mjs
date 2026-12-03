@@ -24,6 +24,7 @@ let role = "moderator",
   form,
   submitted,
   activity = {},
+  progressDraft = null,
   previewCalls = 0,
   createCalls = 0,
   updateCalls = 0,
@@ -138,7 +139,20 @@ await page.route("**/api/**", async (route) => {
   } else if (path === "/api/admin/forms/preview") {
     previewCalls++;
     value = makeSubmission(route.request().postDataJSON().answers, true);
-  } else if (path === `/api/admin/forms/${id}/results`) value = result();
+  } else if (path === `/api/admin/forms/${id}/reminders`)
+    value = { recipients: [], cooldownHours: 24 };
+  else if (path === `/api/admin/forms/${id}/comparison`)
+    value = [
+      {
+        id,
+        title: "Session de comparaison",
+        recipients: 1,
+        completed: 1,
+        completionRate: 100,
+        averageScore: 90,
+      },
+    ];
+  else if (path === `/api/admin/forms/${id}/results`) value = result();
   else if (path === `/api/admin/forms/${id}` && method === "GET") value = form;
   else if (path === `/api/admin/forms/${id}` && method === "PUT") {
     updateCalls++;
@@ -180,6 +194,9 @@ await page.route("**/api/**", async (route) => {
     if (event === "started") activity.startedAt ??= new Date().toISOString();
     if (event === "read") activity.acknowledgedAt ??= new Date().toISOString();
     value = { recorded: true };
+  } else if (path.startsWith("/api/forms/") && path.endsWith("/draft")) {
+    progressDraft = route.request().postDataJSON();
+    value = { saved: true };
   } else if (path.startsWith("/api/forms/") && path.endsWith("/responses")) {
     submitted = makeSubmission(route.request().postDataJSON().answers);
     value = submitted;
@@ -197,6 +214,9 @@ await page.route("**/api/**", async (route) => {
       locale: "fr",
       content,
       submission: submitted ?? null,
+      saveProgress: form.settings?.saveProgress,
+      closesAt: form.settings?.closesAt,
+      draftAnswers: progressDraft,
     };
   }
   await route.fulfill({ json: value });
@@ -244,6 +264,15 @@ try {
     .getByRole("link", { name: "Formulaires et questionnaires", exact: true })
     .waitFor();
   await page
+    .locator("#moderator-navigation")
+    .getByRole("link", { name: "Aide", exact: true })
+    .click();
+  await page.locator(".forms-inline-help[open]").waitFor();
+  await page
+    .locator("#moderator-navigation")
+    .getByRole("link", { name: "Formulaires et questionnaires", exact: true })
+    .click();
+  await page
     .getByRole("button", {
       name: "Example — Classification in English (10 questions)",
     })
@@ -281,6 +310,22 @@ try {
     .filter({ hasText: "other@example.test" })
     .locator("input")
     .uncheck();
+  await page
+    .getByLabel("Autoriser les relances ciblées avec aperçu avant envoi", {
+      exact: true,
+    })
+    .check();
+  await page
+    .getByLabel(
+      "Permettre d’enregistrer et reprendre la progression après connexion",
+      { exact: true },
+    )
+    .check();
+  await page
+    .getByLabel("Campagne pour comparer les sessions (facultatif)", {
+      exact: true,
+    })
+    .fill("Sensibilisation");
   const questionCards = page.locator(".forms-question-editor .form-question");
   await page
     .getByRole("button", { name: "Descendre la question 1", exact: true })
@@ -599,6 +644,23 @@ try {
     .getByRole("heading", { name: "Répartition des scores", exact: true })
     .waitFor();
   await page
+    .getByRole("button", { name: "Préparer une relance", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Aperçu de la relance", exact: true })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Envoyer la relance", exact: true })
+      .isEnabled(),
+    false,
+  );
+  await page
+    .getByRole("button", { name: "Comparer les sessions", exact: true })
+    .click();
+  await page.getByText("Session de comparaison", { exact: true }).waitFor();
+
+  await page
     .getByLabel("Suivi des réponses", { exact: true })
     .selectOption("pending");
   await page
@@ -697,6 +759,96 @@ try {
     await page.getByRole("button", { name: "Nouveau formulaire" }).count(),
     0,
   );
+  // Verify new respondent controls, branching and signed-in progress restoration.
+  submitted = undefined;
+  const baseQuestion = {
+    required: true,
+    points: 0,
+    correct: [],
+    success: "",
+    error: "",
+  };
+  form = {
+    ...form,
+    status: "published",
+    settings: { saveProgress: true },
+    content: {
+      title: "Optional controls",
+      description: "Mocked browser test",
+      questions: [
+        {
+          ...baseQuestion,
+          id: "choose",
+          type: "dropdown",
+          text: "Choix de test",
+          options: [
+            { id: "yes", text: "Oui" },
+            { id: "no", text: "Non" },
+          ],
+        },
+        {
+          ...baseQuestion,
+          id: "when",
+          type: "date",
+          text: "Date de test",
+          options: [],
+          condition: { questionId: "choose", optionId: "yes" },
+        },
+        {
+          ...baseQuestion,
+          id: "rating",
+          type: "rating",
+          text: "Note de test",
+          options: [1, 2, 3, 4, 5].map((n) => ({
+            id: `r${n}`,
+            text: `${n} ★`,
+          })),
+        },
+      ],
+    },
+  };
+  await page.goto(`${origin}/forms/${form.slug}`);
+  await page.getByLabel("Choix de test", { exact: true }).waitFor();
+  assert.equal(
+    await page.getByLabel("Date de test", { exact: true }).count(),
+    0,
+  );
+  await page
+    .getByRole("button", { name: "Envoyer mes réponses", exact: true })
+    .click();
+  await page.locator("#form-validation-errors").waitFor();
+  assert.equal(await page.locator("fieldset[aria-invalid=true]").count(), 2);
+  await page.getByLabel("Choix de test", { exact: true }).selectOption("yes");
+  await page.getByLabel("Date de test", { exact: true }).fill("2026-12-10");
+  await page.locator('.form-rating input[value="r5"]').check();
+  await page
+    .getByRole("button", { name: "Enregistrer ma progression", exact: true })
+    .click();
+  await page
+    .getByText(
+      "Progression enregistrée. Vous pourrez reprendre après connexion.",
+      { exact: true },
+    )
+    .waitFor();
+  assert.deepEqual(progressDraft.answers, {
+    choose: ["yes"],
+    when: "2026-12-10",
+    rating: ["r5"],
+  });
+  await page.reload();
+  await page
+    .getByText("Votre progression enregistrée a été reprise.", { exact: true })
+    .waitFor();
+  assert.equal(
+    await page.getByLabel("Date de test", { exact: true }).inputValue(),
+    "2026-12-10",
+  );
+  await page.getByLabel("Choix de test", { exact: true }).selectOption("no");
+  assert.equal(
+    await page.getByLabel("Date de test", { exact: true }).count(),
+    0,
+  );
+  await responsive("optional-controls");
   const source = await readFile(
     new URL("../apps/api/src/notification-email.ts", import.meta.url),
     "utf8",

@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { visibleQuestions } from "./forms-insights";
+import { useEffect, useState } from "react";
 import { translate } from "../i18n/translate";
 import {
   languages,
@@ -17,7 +18,15 @@ export function Questionnaire({
   closed = false,
   preview = false,
   onActivity,
+  initialAnswers,
+  onSaveProgress,
+  closesAt,
 }: {
+  initialAnswers?: Record<string, string | string[]>;
+  onSaveProgress?: (
+    answers: Record<string, string | string[]>,
+  ) => Promise<void>;
+  closesAt?: string | null;
   content: Content;
   locale: FormLocale;
   available: FormLocale[];
@@ -29,19 +38,57 @@ export function Questionnaire({
   onActivity?: (event: "started" | "read") => Promise<void>;
 }) {
   const t = (fr: string, en: string) => translate(locale, fr, en);
-  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>(
+    initialAnswers ?? {},
+  );
+  const [deadlinePassed, setDeadlinePassed] = useState(() =>
+    Boolean(closesAt && Date.parse(closesAt) <= Date.now()),
+  );
+  useEffect(() => {
+    const timer = window.setInterval(
+      () =>
+        setDeadlinePassed(
+          Boolean(closesAt && Date.parse(closesAt) <= Date.now()),
+        ),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [closesAt]);
+  closed = closed || deadlinePassed;
+  const [progressNotice, setProgressNotice] = useState("");
+  const [missingIds, setMissingIds] = useState<string[]>([]);
+  const visible = submission
+    ? content.questions.filter((q) =>
+        submission.results.some((item) => item.questionId === q.id),
+      )
+    : visibleQuestions(content.questions, answers);
+  const focusQuestion = (id: string) =>
+    document
+      .getElementById(`question-${id}`)
+      ?.querySelector<HTMLElement>("input, textarea, select")
+      ?.focus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [started, setStarted] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const set = (id: string, value: string | string[]) => {
-    setAnswers((current) => ({ ...current, [id]: value }));
+    setAnswers((current) => {
+      const next = { ...current, [id]: value };
+      const allowed = new Set(
+        visibleQuestions(content.questions, next).map((q) => q.id),
+      );
+      return Object.fromEntries(
+        Object.entries(next).filter(([key]) => allowed.has(key)),
+      );
+    });
+    setMissingIds((current) => current.filter((key) => key !== id));
+    setProgressNotice("");
     if (!started) {
       setStarted(true);
       void onActivity?.("started").catch(() => undefined);
     }
   };
-  const answered = content.questions.filter((q) => {
+  const answered = visible.filter((q) => {
     const value = answers[q.id];
     return Array.isArray(value) ? value.length > 0 : Boolean(value?.trim());
   }).length;
@@ -66,6 +113,22 @@ export function Questionnaire({
         </label>
       )}
       <h1>{content.title}</h1>
+      {closesAt && (
+        <p>
+          {t("Date limite", "Deadline")}:{" "}
+          {new Date(closesAt).toLocaleString(locale)}
+        </p>
+      )}
+      {initialAnswers &&
+        Object.keys(initialAnswers).length > 0 &&
+        !submission && (
+          <p role="status">
+            {t(
+              "Votre progression enregistrée a été reprise.",
+              "Your saved progress has been restored.",
+            )}
+          </p>
+        )}
       <p className="form-description">{content.description}</p>
       <p>
         {t(
@@ -76,11 +139,11 @@ export function Questionnaire({
       {!submission && (
         <div className="form-progress">
           <span>
-            {answered} / {content.questions.length}{" "}
+            {answered} / {visible.length}{" "}
             {t("questions complétées", "questions completed")}
           </span>
           <progress
-            max={content.questions.length}
+            max={visible.length}
             value={answered}
             aria-label={t("Progression", "Progress")}
           />
@@ -124,10 +187,11 @@ export function Questionnaire({
         </p>
       )}
       <form
+        noValidate
         onSubmit={async (event) => {
           event.preventDefault();
           if (!onSubmit) return;
-          const missing = content.questions.find((q) => {
+          const missing = visible.filter((q) => {
             const value = answers[q.id];
             return (
               q.required &&
@@ -136,17 +200,15 @@ export function Questionnaire({
                 : typeof value === "string" && value.trim())
             );
           });
-          if (missing) {
+          setMissingIds(missing.map((q) => q.id));
+          if (missing.length) {
             setError(
               t(
                 "Répondez à toutes les questions obligatoires avant de continuer.",
                 "Answer all required questions before continuing.",
               ),
             );
-            document
-              .getElementById(`question-${missing.id}`)
-              ?.querySelector<HTMLElement>("input, textarea")
-              ?.focus();
+            focusQuestion(missing[0].id);
             return;
           }
           setBusy(true);
@@ -160,16 +222,22 @@ export function Questionnaire({
           }
         }}
       >
-        {content.questions.map((q, index) => {
+        {visible.map((q, index) => {
           const result = submission?.results.find((r) => r.questionId === q.id);
           const value =
-            result?.answer ?? answers[q.id] ?? (q.type === "text" ? "" : []);
+            result?.answer ??
+            answers[q.id] ??
+            (["text", "date"].includes(q.type) ? "" : []);
           return (
             <fieldset
               key={q.id}
               id={`question-${q.id}`}
               disabled={busy || closed || Boolean(submission)}
-              className="form-question"
+              className={`form-question${q.type === "rating" ? " form-rating" : ""}`}
+              aria-invalid={missingIds.includes(q.id) || undefined}
+              aria-describedby={
+                missingIds.includes(q.id) ? "form-validation-errors" : undefined
+              }
             >
               <legend>
                 {index + 1}. {q.text}
@@ -192,6 +260,32 @@ export function Questionnaire({
                       : value || "—"}
                   </p>
                 </div>
+              ) : q.type === "date" ? (
+                <input
+                  type="date"
+                  aria-label={q.text}
+                  required={q.required}
+                  value={typeof value === "string" ? value : ""}
+                  onChange={(e) => set(q.id, e.target.value)}
+                />
+              ) : q.type === "dropdown" ? (
+                <select
+                  aria-label={q.text}
+                  required={q.required}
+                  value={Array.isArray(value) ? (value[0] ?? "") : ""}
+                  onChange={(e) =>
+                    set(q.id, e.target.value ? [e.target.value] : [])
+                  }
+                >
+                  <option value="">
+                    {t("Choisir une réponse", "Choose an answer")}
+                  </option>
+                  {q.options.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.text}
+                    </option>
+                  ))}
+                </select>
               ) : q.type === "text" ? (
                 <textarea
                   maxLength={4000}
@@ -204,16 +298,22 @@ export function Questionnaire({
                 q.options.map((o) => (
                   <label key={o.id} className="form-choice">
                     <input
-                      type={q.type === "single" ? "radio" : "checkbox"}
+                      type={
+                        q.type === "single" || q.type === "rating"
+                          ? "radio"
+                          : "checkbox"
+                      }
                       name={q.id}
                       value={o.id}
-                      required={q.type === "single" && q.required}
+                      required={
+                        ["single", "rating"].includes(q.type) && q.required
+                      }
                       checked={Array.isArray(value) && value.includes(o.id)}
                       onChange={(e) => {
                         const selected = Array.isArray(value) ? value : [];
                         set(
                           q.id,
-                          q.type === "single"
+                          q.type === "single" || q.type === "rating"
                             ? [o.id]
                             : e.target.checked
                               ? [...selected, o.id]
@@ -250,9 +350,50 @@ export function Questionnaire({
           );
         })}
         {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
+          <div role="alert" className="error" id="form-validation-errors">
+            <p>{error}</p>
+            <ul>
+              {visible
+                .filter((q) => missingIds.includes(q.id))
+                .map((q) => (
+                  <li key={q.id}>
+                    <button
+                      type="button"
+                      className="forms-error-link"
+                      onClick={() => focusQuestion(q.id)}
+                    >
+                      {q.text}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
+        {progressNotice && <p role="status">{progressNotice}</p>}
+        {!submission && !closed && onSaveProgress && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError("");
+              try {
+                await onSaveProgress(answers);
+                setProgressNotice(
+                  t(
+                    "Progression enregistrée. Vous pourrez reprendre après connexion.",
+                    "Progress saved. You can resume after signing in.",
+                  ),
+                );
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {t("Enregistrer ma progression", "Save my progress")}
+          </button>
         )}
         {!submission && !closed && (
           <label className="form-choice">

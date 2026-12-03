@@ -10,7 +10,8 @@ export const languages: Record<FormLocale, string> = {
 };
 export type Question = {
   id: string;
-  type: "single" | "multiple" | "text";
+  type: "single" | "multiple" | "text" | "date" | "dropdown" | "rating";
+  condition?: { questionId: string; optionId: string };
   text: string;
   required: boolean;
   points: number;
@@ -33,6 +34,12 @@ export type PortalForm = {
   content: Content;
   translations: Partial<Record<FormLocale, Content>>;
   recipients: string[];
+  settings?: {
+    reminders: boolean;
+    closesAt: string | null;
+    saveProgress: boolean;
+    campaign: string;
+  };
   status: "draft" | "published" | "closed" | "archived";
   scheduledAt?: string | null;
   scheduleTimezone?: string;

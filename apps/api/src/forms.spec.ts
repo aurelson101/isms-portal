@@ -126,6 +126,7 @@ function setup() {
   };
 }
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -436,6 +437,189 @@ describe("localized response receipts", () => {
     expect(alerts.sendPreferredTo).toHaveBeenCalledTimes(2);
     expect((await service.results(f.id)).responses[0].receiptState).toBe(
       "accepted",
+    );
+  });
+});
+
+describe("optional form features", () => {
+  it("grades only visible branches and rejects forward or forged conditions", () => {
+    const source = sample();
+    const conditional = {
+      ...source.questions[0],
+      id: "q2",
+      condition: { questionId: "q1", optionId: "a" },
+    };
+    const c = content({
+      ...source,
+      questions: [...source.questions, conditional],
+    });
+    expect(grade(c, { q1: ["b"], q2: ["b"] })).toMatchObject({
+      maximum: 1,
+      results: [{ questionId: "q1" }],
+    });
+    expect(() => grade(c, { q1: ["a"] })).toThrow(BadRequestException);
+    expect(grade(c, { q1: ["a"], q2: ["b"] }).maximum).toBe(2);
+    expect(() =>
+      content({ ...source, questions: [conditional, ...source.questions] }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      content({
+        ...source,
+        questions: [
+          source.questions[0],
+          {
+            ...conditional,
+            condition: { questionId: "q1", optionId: "forged" },
+          },
+        ],
+      }),
+    ).toThrow(BadRequestException);
+  });
+  it("validates date, dropdown and rating fields on the server", () => {
+    const base = sample();
+    const date = {
+      ...base.questions[0],
+      type: "date",
+      points: 0,
+      options: [],
+      correct: [],
+    };
+    const dates = content({ ...base, questions: [date] });
+    expect(grade(dates, { q1: "2027-02-28" }).results[0].answer).toBe(
+      "2027-02-28",
+    );
+    expect(() => grade(dates, { q1: "2027-02-30" })).toThrow();
+    const dropdown = content({
+      ...base,
+      questions: [{ ...base.questions[0], type: "dropdown" }],
+    });
+    expect(() => grade(dropdown, { q1: ["a", "b"] })).toThrow();
+    const rating = content({
+      ...base,
+      questions: [
+        {
+          ...date,
+          type: "rating",
+          options: [1, 2, 3, 4, 5].map((n) => ({ id: `r${n}`, text: `${n}` })),
+        },
+      ],
+    });
+    expect(grade(rating, { q1: ["r5"] })).toMatchObject({
+      score: 0,
+      maximum: 0,
+    });
+    expect(() => grade(rating, { q1: ["r1", "r5"] })).toThrow();
+  });
+  it("enforces deadlines immediately and closes expired forms in the worker", async () => {
+    const { service, alerts } = setup();
+    const deadline = Date.now() + 3600000;
+    const f = await service.save(
+      { ...draft(), settings: { closesAt: new Date(deadline).toISOString() } },
+      "admin",
+    );
+    const published = await service.status(f.id, f.revision, "published");
+    await expect(
+      service.schedule(
+        f.id,
+        published.revision,
+        new Date(deadline + 60000).toISOString(),
+        "Europe/Paris",
+      ),
+    ).rejects.toThrow(BadRequestException);
+    vi.spyOn(Date, "now").mockReturnValue(deadline + 1);
+    await expect(
+      service.submit(f.id, "person@example.test", {
+        locale: "fr",
+        answers: { q1: ["b"] },
+      }),
+    ).rejects.toThrow(ConflictException);
+    await expect(service.send(f.id)).rejects.toThrow(ConflictException);
+    await service.dispatchDue(deadline + 1);
+    expect((await service.read(f.id)).status).toBe("closed");
+    expect(alerts.sendPreferredTo).not.toHaveBeenCalled();
+  });
+  it("saves incomplete progress privately and removes it after submission", async () => {
+    const { service } = setup();
+    const f = await service.save(
+      { ...draft(), settings: { saveProgress: true } },
+      "admin",
+    );
+    await service.status(f.id, f.revision, "published");
+    await service.saveDraft(f.slug!, "person@example.test", {
+      locale: "fr",
+      answers: {},
+    });
+    await expect(
+      service.saveDraft(f.id, "outsider@example.test", {
+        locale: "fr",
+        answers: {},
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    await service.saveDraft(f.id, "person@example.test", {
+      locale: "fr",
+      answers: { q1: ["b"] },
+    });
+    expect(
+      (await service.participant(f.id, "person@example.test")).draftAnswers,
+    ).toMatchObject({ answers: { q1: ["b"] } });
+    await service.submit(f.id, "person@example.test", {
+      locale: "fr",
+      answers: { q1: ["b"] },
+    });
+    expect(
+      (await service.participant(f.id, "person@example.test")).draftAnswers,
+    ).toBeFalsy();
+  });
+  it("previews and sends reminders only to non-respondents and enforces a 24h cooldown", async () => {
+    vi.stubEnv("PUBLIC_URL", "https://portal.example.test");
+    const { service, alerts } = setup();
+    const f = await service.save(
+      {
+        ...draft(),
+        recipients: ["person@example.test", "other@example.test"],
+        settings: { reminders: true },
+      },
+      "admin",
+    );
+    await service.status(f.id, f.revision, "published");
+    expect((await service.reminderPreview(f.id)).recipients).toEqual([]);
+    await service.send(f.id);
+    await service.submit(f.id, "person@example.test", {
+      locale: "fr",
+      answers: { q1: ["b"] },
+    });
+    expect((await service.reminderPreview(f.id)).recipients).toEqual([
+      "other@example.test",
+    ]);
+    expect(
+      await service.remind(f.id, [
+        "person@example.test",
+        "other@example.test",
+        "outsider@example.test",
+      ]),
+    ).toEqual({ sent: 1, failed: 0 });
+    expect(await service.remind(f.id, ["other@example.test"])).toEqual({
+      sent: 0,
+      failed: 0,
+    });
+    expect(alerts.sendPreferredTo).toHaveBeenCalledTimes(4);
+  });
+  it("compares only forms with the selected campaign name", async () => {
+    const { service } = setup();
+    const first = await service.save(
+      { ...draft(), settings: { campaign: "Awareness" } },
+      "admin",
+    );
+    const second = await service.save(
+      { ...draft(), settings: { campaign: "Awareness" } },
+      "admin",
+    );
+    await service.save(
+      { ...draft(), settings: { campaign: "Other" } },
+      "admin",
+    );
+    expect((await service.comparison(first.id)).map((item) => item.id)).toEqual(
+      [first.id, second.id],
     );
   });
 });

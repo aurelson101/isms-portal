@@ -67,6 +67,10 @@ Chaque formulaire correspond à une langue. Recherchez les destinataires dans
 l’annuaire (20 résultats par recherche) ou ajoutez leurs e-mails (200 maximum),
 puis publiez et envoyez immédiatement ou à une date et heure planifiées.
 
+Les options de campagne ajoutent les relances ciblées avec aperçu, une échéance,
+les questions conditionnelles, les dates/listes/étoiles, la comparaison des sessions
+et la reprise sécurisée de progression. Ces réglages restent facultatifs.
+
 Les résultats présentent la participation, les non-répondants, les erreurs
 d’envoi, la répartition des scores et les choix par question. Les filtres
 s’appliquent aux tableaux et aux exports CSV ; les indicateurs restent globaux.

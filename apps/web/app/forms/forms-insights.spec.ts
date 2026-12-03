@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formInsights, matchesSearch, questionStats } from "./forms-insights";
-import { choicePreset } from "./question-editor";
+import { choicePreset, moveQuestion } from "./question-editor";
 import type { PortalForm, Results } from "./forms-client";
 
 describe("form reporting and choice presets", () => {
@@ -71,5 +71,16 @@ describe("form reporting and choice presets", () => {
       success: "",
       error: "",
     });
+  });
+  it("keeps a conditional question after its source when reordering", () => {
+    const source = { ...question, id: "source" };
+    const child = {
+      ...question,
+      id: "child",
+      condition: { questionId: "source", optionId: source.options[0].id },
+    };
+    const list = [source, child];
+    expect(moveQuestion(list, "child", -1)).toBe(list);
+    expect(moveQuestion(list, "source", 1)).toBe(list);
   });
 });
