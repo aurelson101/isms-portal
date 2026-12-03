@@ -253,6 +253,30 @@ describe("forms role restrictions and lifecycle", () => {
       }),
     ).rejects.toThrow(ConflictException);
   });
+  it("publishes without recipients for link sharing and blocks empty email delivery", async () => {
+    const { service, alerts } = setup();
+    const f = await service.save({ ...draft(), recipients: [] }, "admin");
+    const published = await service.status(f.id, f.revision, "published");
+    await expect(
+      service.participant(f.slug!, "reader@example.test"),
+    ).resolves.toMatchObject({ status: "published" });
+    await expect(service.send(f.id)).rejects.toThrow(BadRequestException);
+    await expect(
+      service.schedule(
+        f.id,
+        published.revision,
+        new Date(Date.now() + 120000).toISOString(),
+        "UTC",
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(alerts.sendPreferredTo).not.toHaveBeenCalled();
+    await expect(
+      service.submit(f.slug!, "reader@example.test", {
+        locale: "fr",
+        answers: { q1: ["b"] },
+      }),
+    ).resolves.toMatchObject({ score: 1 });
+  });
   it("requires one language per form and rejects stale draft updates", async () => {
     const { service } = setup();
     await expect(

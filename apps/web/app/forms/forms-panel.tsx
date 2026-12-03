@@ -240,13 +240,6 @@ export function FormsPanel({
   };
   const publish = async () => {
     if (!form) throw new Error("No form selected");
-    if (!form.recipients.length)
-      throw new Error(
-        t(
-          "Ajoutez au moins un destinataire avant de publier.",
-          "Add at least one recipient before publishing.",
-        ),
-      );
     const saved = dirty || !form.id ? await save() : form;
     const published = await request<PortalForm>(
       `admin/forms/${saved.id}/publish`,
@@ -257,10 +250,15 @@ export function FormsPanel({
     setView("delivery");
     setList(await request<Summary[]>("admin/forms"));
     setNotice(
-      t(
-        "Publié. Choisissez maintenant un mode d’envoi ; aucune invitation n’a été envoyée.",
-        "Published. Choose a sending mode; no invitation has been sent.",
-      ),
+      published.recipients.length
+        ? t(
+            "Publié. Choisissez maintenant un mode d’envoi ; aucune invitation n’a été envoyée.",
+            "Published. Choose a sending mode; no invitation has been sent.",
+          )
+        : t(
+            "Publié. Copiez le lien pour partager le questionnaire.",
+            "Published. Copy the link to share the questionnaire.",
+          ),
     );
     return published;
   };
@@ -1176,8 +1174,8 @@ export function FormsPanel({
                     </ul>
                     <p>
                       {t(
-                        "Chaque destinataire recevra un e-mail individuel et devra se connecter avec son adresse au portail.",
-                        "Each recipient receives an individual email and must sign in to the portal with that address.",
+                        "Les destinataires sont facultatifs pour un partage par lien. Ils reçoivent une invitation individuelle si vous choisissez l’envoi par e-mail.",
+                        "Recipients are optional when sharing by link. They receive an individual invitation if you choose email delivery.",
                       )}
                     </p>
                   </fieldset>

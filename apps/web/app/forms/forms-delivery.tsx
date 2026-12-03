@@ -37,6 +37,9 @@ export function FormDelivery({
     if (form.scheduleState === "pending") setMode("scheduled");
   }, [form.scheduleState]);
   const deliveryRef = useRef<HTMLElement>(null);
+  const hasRecipients = form.recipients.length > 0;
+  const showInvitationOptions =
+    form.status === "published" && showSchedule && hasRecipients;
   useEffect(() => {
     if (!showSchedule || form.status !== "published") return;
     const frame = window.requestAnimationFrame(() => {
@@ -54,7 +57,7 @@ export function FormDelivery({
   };
   return (
     <>
-      {form.status === "published" && showSchedule && (
+      {showInvitationOptions && (
         <section
           className="form-schedule"
           ref={deliveryRef}
@@ -246,7 +249,11 @@ export function FormDelivery({
         </fieldset>
       )}
       {form.id && form.status !== "draft" && (
-        <div className="form-link">
+        <section
+          className="form-link"
+          ref={hasRecipients ? undefined : deliveryRef}
+          tabIndex={hasRecipients ? undefined : -1}
+        >
           <a href={`/forms/${form.slug || form.id}`}>
             {typeof window === "undefined" ? "" : window.location.origin}/forms/
             {form.slug || form.id}
@@ -265,7 +272,7 @@ export function FormDelivery({
               ? t("Lien copié", "Link copied")
               : t("Copier le lien", "Copy link")}
           </button>
-        </div>
+        </section>
       )}
       {form.id && (
         <div className="form-lifecycle-actions">

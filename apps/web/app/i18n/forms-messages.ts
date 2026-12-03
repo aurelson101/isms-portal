@@ -1,4 +1,8 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Published. Copy the link to share the questionnaire.":
+    "Publicado. Copia el enlace para compartir el cuestionario.",
+  "Recipients are optional when sharing by link. They receive an individual invitation if you choose email delivery.":
+    "Los destinatarios son opcionales al compartir por enlace. Reciben una invitación individual si eliges el envío por correo.",
   "After the questionnaire": "Después del cuestionario",
   "Back to home": "Volver al inicio",
   "My questionnaire answers": "Mis respuestas a cuestionarios",
@@ -297,6 +301,10 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Published. Copy the link to share the questionnaire.":
+    "Zverejnené. Skopírujte odkaz na zdieľanie dotazníka.",
+  "Recipients are optional when sharing by link. They receive an individual invitation if you choose email delivery.":
+    "Pri zdieľaní odkazom sú príjemcovia voliteľní. Ak zvolíte odoslanie e-mailom, dostanú samostatnú pozvánku.",
   "After the questionnaire": "Po vyplnení dotazníka",
   "Back to home": "Späť na úvodnú stránku",
   "My questionnaire answers": "Moje odpovede na dotazníky",

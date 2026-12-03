@@ -249,8 +249,6 @@ export class FormsService {
         throw new ConflictException("Invalid form state");
       if (status === "published" && expired(f))
         throw new ConflictException("Response deadline has passed");
-      if (status === "published" && !f.recipients.length)
-        throw new BadRequestException("Select at least one recipient");
       const next = {
         ...f,
         status,
@@ -292,6 +290,8 @@ export class FormsService {
       throw new ConflictException(
         "Cancel the scheduled send before sending now",
       );
+    if (!f.recipients.length)
+      throw new BadRequestException("Select at least one recipient");
     const invitation = this.invitation(f);
     for (const email of f.recipients) {
       const deliveryKey = `forms.delivery.${id}.${hash(email)}`;
@@ -504,6 +504,8 @@ export class FormsService {
         throw new BadRequestException(
           "Schedule invitations before the response deadline",
         );
+      if (at !== null && !f.recipients.length)
+        throw new BadRequestException("Select at least one recipient");
       const accepted = await db.applicationSetting.findMany({
         where: { key: { startsWith: `forms.delivery.${id}.` } },
         take: 200,
