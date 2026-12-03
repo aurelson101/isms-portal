@@ -1,4 +1,8 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Question actions": "Acciones de la pregunta",
+  "Move question up": "Subir la pregunta",
+  "Move question down": "Bajar la pregunta",
+  "Duplicate question": "Duplicar la pregunta",
   "My forms": "Mis formularios",
   "Preview format": "Formato de vista previa",
   Computer: "Ordenador",
@@ -160,6 +164,10 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Question actions": "Akcie otázky",
+  "Move question up": "Posunúť otázku nahor",
+  "Move question down": "Posunúť otázku nadol",
+  "Duplicate question": "Duplikovať otázku",
   "My forms": "Moje formuláre",
   "Preview format": "Formát ukážky",
   Computer: "Počítač",

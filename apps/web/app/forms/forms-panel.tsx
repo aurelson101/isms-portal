@@ -13,6 +13,7 @@ import {
   type Results,
   type Submission,
 } from "./forms-client";
+import { copyQuestion, moveQuestion } from "./question-editor";
 import { Questionnaire } from "./questionnaire";
 import { FormDelivery, FormsEmailPreview } from "./forms-delivery";
 import { FormsResults } from "./forms-results";
@@ -519,7 +520,9 @@ export function FormsPanel({
                     <fieldset disabled={busy || !draft}>
                       <label>
                         {t("Titre", "Title")}
-                        <input
+                        <textarea
+                          className="forms-title-input"
+                          rows={2}
                           maxLength={200}
                           required
                           value={displayed.title}
@@ -545,10 +548,110 @@ export function FormsPanel({
                         />
                       </label>
                       {displayed.questions.map((q, index) => (
-                        <fieldset className="form-question" key={q.id}>
+                        <fieldset
+                          className="form-question"
+                          key={q.id}
+                          data-question-id={q.id}
+                        >
                           <legend>
                             {t("Question", "Question")} {index + 1}
                           </legend>
+                          {sourceEditing && (
+                            <div
+                              className="forms-question-actions"
+                              role="group"
+                              aria-label={`${t("Actions de la question", "Question actions")} ${index + 1}`}
+                            >
+                              <button
+                                type="button"
+                                title={t(
+                                  "Monter la question",
+                                  "Move question up",
+                                )}
+                                aria-label={`${t("Monter la question", "Move question up")} ${index + 1}`}
+                                disabled={index === 0}
+                                onClick={() =>
+                                  updateContent({
+                                    ...displayed,
+                                    questions: moveQuestion(
+                                      displayed.questions,
+                                      q.id,
+                                      -1,
+                                    ),
+                                  })
+                                }
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                title={t(
+                                  "Descendre la question",
+                                  "Move question down",
+                                )}
+                                aria-label={`${t("Descendre la question", "Move question down")} ${index + 1}`}
+                                disabled={
+                                  index === displayed.questions.length - 1
+                                }
+                                onClick={() =>
+                                  updateContent({
+                                    ...displayed,
+                                    questions: moveQuestion(
+                                      displayed.questions,
+                                      q.id,
+                                      1,
+                                    ),
+                                  })
+                                }
+                              >
+                                ↓
+                              </button>
+                              <button
+                                type="button"
+                                title={t(
+                                  "Dupliquer la question",
+                                  "Duplicate question",
+                                )}
+                                aria-label={`${t("Dupliquer la question", "Duplicate question")} ${index + 1}`}
+                                disabled={displayed.questions.length >= 50}
+                                onClick={() =>
+                                  updateContent({
+                                    ...displayed,
+                                    questions: [
+                                      ...displayed.questions.slice(
+                                        0,
+                                        index + 1,
+                                      ),
+                                      copyQuestion(q),
+                                      ...displayed.questions.slice(index + 1),
+                                    ],
+                                  })
+                                }
+                              >
+                                ⧉
+                              </button>
+                              <button
+                                type="button"
+                                title={t(
+                                  "Supprimer la question",
+                                  "Delete question",
+                                )}
+                                aria-label={`${t("Supprimer la question", "Delete question")} ${index + 1}`}
+                                disabled={displayed.questions.length <= 1}
+                                onClick={() =>
+                                  updateContent({
+                                    ...displayed,
+                                    questions: displayed.questions.filter(
+                                      (item) => item.id !== q.id,
+                                    ),
+                                  })
+                                }
+                              >
+                                ×
+                              </button>
+                            </div>
+                          )}
+
                           <label>
                             {t("Intitulé", "Question text")}
                             <textarea
@@ -736,21 +839,6 @@ export function FormsPanel({
                                 />
                               </label>
                             </>
-                          )}
-                          {sourceEditing && (
-                            <button
-                              disabled={displayed.questions.length <= 1}
-                              onClick={() =>
-                                updateContent({
-                                  ...displayed,
-                                  questions: displayed.questions.filter(
-                                    (item) => item.id !== q.id,
-                                  ),
-                                })
-                              }
-                            >
-                              {t("Supprimer la question", "Delete question")}
-                            </button>
                           )}
                         </fieldset>
                       ))}

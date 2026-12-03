@@ -804,6 +804,39 @@
   font-weight: 600;
   color: #242424;
 }
+.forms-question-editor .forms-title-input {
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 0;
+  border-bottom: 1px solid #dedede;
+  border-radius: 0;
+  padding-left: 0;
+  min-height: 86px;
+}
+.forms-question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.forms-workspace .forms-question-actions button {
+  width: 42px;
+  min-height: 42px;
+  padding: 5px;
+  font-size: 21px;
+  font-weight: 400;
+  background: #fff;
+  color: #52677f;
+  border: 1px solid #d5dfdd;
+  box-shadow: none;
+}
+.forms-workspace .forms-question-actions button:hover:not(:disabled) {
+  background: var(--forms-tint);
+  color: var(--forms-accent-dark);
+  border-color: var(--forms-accent);
+}
 .forms-editor-heading .forms-back {
   padding: 6px 0;
   background: transparent;

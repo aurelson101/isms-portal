@@ -235,6 +235,51 @@ try {
   await page
     .getByRole("button", { name: "Classification — Français (10 questions)" })
     .click();
+  const questionCards = page.locator(".forms-question-editor .form-question");
+  await page
+    .getByRole("button", { name: "Descendre la question 1", exact: true })
+    .click();
+  assert.equal(
+    await questionCards.nth(1).getAttribute("data-question-id"),
+    "q1",
+  );
+  await page
+    .getByRole("button", { name: "Monter la question 2", exact: true })
+    .click();
+  assert.equal(
+    await questionCards.first().getAttribute("data-question-id"),
+    "q1",
+  );
+  await page
+    .getByRole("button", { name: "Dupliquer la question 1", exact: true })
+    .click();
+  assert.equal(await questionCards.count(), 11);
+  assert.notEqual(
+    await questionCards.nth(1).getAttribute("data-question-id"),
+    "q1",
+  );
+  assert.equal(
+    await questionCards.nth(1).locator('input[type="radio"]:checked').count(),
+    1,
+  );
+  assert.equal(
+    await questionCards
+      .nth(1)
+      .getByLabel("Points", { exact: true })
+      .inputValue(),
+    "1",
+  );
+  assert.equal(
+    await questionCards
+      .nth(1)
+      .getByLabel("Obligatoire", { exact: true })
+      .isChecked(),
+    true,
+  );
+  await page
+    .getByRole("button", { name: "Supprimer la question 2", exact: true })
+    .click();
+  assert.equal(await questionCards.count(), 10);
   assert.equal(
     await page.locator('.form-option-editor input[type="radio"]').count(),
     40,
