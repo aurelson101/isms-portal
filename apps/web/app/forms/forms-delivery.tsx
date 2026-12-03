@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { translate } from "../i18n/translate";
 import { request, type FormLocale, type PortalForm } from "./forms-client";
 export function FormDelivery({
@@ -29,12 +29,21 @@ export function FormDelivery({
 }) {
   const t = (fr: string, en: string) => translate(locale, fr, en);
   const [copied, setCopied] = useState(false);
-  const [mode, setMode] = useState<"now" | "scheduled">(
-    form.scheduleState === "pending" ? "scheduled" : "now",
+  const [mode, setMode] = useState<"now" | "scheduled" | null>(
+    form.scheduleState === "pending" ? "scheduled" : null,
   );
   useEffect(() => {
     if (form.scheduleState === "pending") setMode("scheduled");
   }, [form.scheduleState]);
+  const deliveryRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!showSchedule || form.status !== "published") return;
+    const frame = window.requestAnimationFrame(() => {
+      deliveryRef.current?.scrollIntoView({ block: "start" });
+      deliveryRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [showSchedule, form.status]);
   const scheduleLabels = {
     pending: t("Programmé", "Scheduled"),
     sending: t("En cours d’envoi", "Sending invitations"),
@@ -45,7 +54,12 @@ export function FormDelivery({
   return (
     <>
       {form.status === "published" && showSchedule && (
-        <section className="form-schedule">
+        <section
+          className="form-schedule"
+          ref={deliveryRef}
+          tabIndex={-1}
+          aria-label={t("Choisir le mode d’envoi", "Choose how to send")}
+        >
           <h3>{t("Envoyer le formulaire", "Send the form")}</h3>
           <fieldset
             className="form-send-modes"

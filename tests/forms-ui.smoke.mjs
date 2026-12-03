@@ -352,7 +352,9 @@ try {
       exact: true,
     })
     .fill("Sensibilisation");
-  const questionCards = page.locator(".forms-question-editor .form-question[data-question-id]");
+  const questionCards = page.locator(
+    ".forms-question-editor .form-question[data-question-id]",
+  );
   await page
     .getByRole("button", { name: "Descendre la question 1", exact: true })
     .click();
@@ -597,10 +599,32 @@ try {
   );
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
-    .getByText("Publié. Vous pouvez envoyer les invitations.", { exact: true })
+    .getByText(
+      "Publié. Choisissez maintenant un mode d’envoi ; aucune invitation n’a été envoyée.",
+      { exact: true },
+    )
     .waitFor();
   assert.equal(updateCalls, 1);
   assert.equal(form.status, "published");
+  assert.equal(sendCalls, 0);
+  assert.equal(
+    await page
+      .getByRole("radio", { name: "Envoyer maintenant", exact: true })
+      .isChecked(),
+    false,
+  );
+  assert.equal(
+    await page
+      .getByRole("radio", { name: "À une date précise", exact: true })
+      .isChecked(),
+    false,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Envoyer maintenant", exact: true })
+      .count(),
+    0,
+  );
   await page
     .getByRole("radio", { name: "À une date précise", exact: true })
     .check();
@@ -767,9 +791,26 @@ try {
   await page
     .getByRole("button", { name: "Ajouter les destinataires", exact: true })
     .click();
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  await page
+    .getByText(
+      "Publié. Choisissez maintenant un mode d’envoi ; aucune invitation n’a été envoyée.",
+      { exact: true },
+    )
+    .waitFor();
+  assert.equal(sendCalls, 1);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Envoyer maintenant", exact: true })
+      .count(),
+    0,
+  );
+  await page
+    .getByRole("radio", { name: "Envoyer maintenant", exact: true })
+    .check();
   page.once("dialog", (dialog) => dialog.accept());
   await page
-    .getByRole("button", { name: "Publier et envoyer", exact: true })
+    .getByRole("button", { name: "Envoyer maintenant", exact: true })
     .click();
   await page
     .getByRole("heading", { name: "Résultats et envois", exact: true })

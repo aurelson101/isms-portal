@@ -1,4 +1,7 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Published. Choose a sending mode; no invitation has been sent.":
+    "Publicado. Elija un modo de envío; no se ha enviado ninguna invitación.",
+
   "Group search failed. Please retry.":
     "La búsqueda de grupos ha fallado. Inténtelo de nuevo.",
   "Groups and distribution lists": "Grupos y listas de distribución",
@@ -282,6 +285,9 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Published. Choose a sending mode; no invitation has been sent.":
+    "Publikované. Vyberte spôsob odoslania; žiadna pozvánka nebola odoslaná.",
+
   "Group search failed. Please retry.":
     "Vyhľadávanie skupín zlyhalo. Skúste znova.",
   "Groups and distribution lists": "Skupiny a distribučné zoznamy",

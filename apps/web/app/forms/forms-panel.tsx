@@ -258,8 +258,8 @@ export function FormsPanel({
     setList(await request<Summary[]>("admin/forms"));
     setNotice(
       t(
-        "Publié. Vous pouvez envoyer les invitations.",
-        "Published. You can send invitations.",
+        "Publié. Choisissez maintenant un mode d’envoi ; aucune invitation n’a été envoyée.",
+        "Published. Choose a sending mode; no invitation has been sent.",
       ),
     );
     return published;
@@ -1271,35 +1271,6 @@ export function FormsPanel({
                         >
                           {t("Publier", "Publish")}
                         </button>
-                        <button
-                          disabled={busy}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `${t("Publier et envoyer à", "Publish and send to")} ${form.recipients.length} ${t("destinataire(s) ?", "recipient(s)?")}`,
-                              )
-                            )
-                              void run(async () => {
-                                const published = await publish();
-                                setResults(
-                                  await request<Results>(
-                                    `admin/forms/${published.id}/send`,
-                                    "POST",
-                                  ),
-                                );
-                                setView("results");
-                                setPreview(false);
-                                setNotice(
-                                  t(
-                                    "Envois traités. Consultez le statut de chaque destinataire ci-dessous.",
-                                    "Sending processed. Check each recipient status below.",
-                                  ),
-                                );
-                              });
-                          }}
-                        >
-                          {t("Publier et envoyer", "Publish and send")}
-                        </button>
                       </>
                     )}
                     <button
@@ -1339,6 +1310,7 @@ export function FormsPanel({
                   view === "edit" ||
                   view === "results") && (
                   <FormDelivery
+                    key={form.id}
                     form={form}
                     locale={locale}
                     busy={busy}
