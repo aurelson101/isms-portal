@@ -225,6 +225,16 @@ export class FormsParticipantController {
     private readonly forms: FormsService,
     private readonly audit: AuditService,
   ) {}
+  @Get("history/me")
+  @Header("Cache-Control", "private, no-store")
+  history(@Req() req: IsmsRequest) {
+    return this.forms.responseHistory(req.identity.username);
+  }
+  @Get("history/me/:id")
+  @Header("Cache-Control", "private, no-store")
+  ownResponse(@Req() req: IsmsRequest, @Param("id") id: string) {
+    return this.forms.ownResponse(id, req.identity.username);
+  }
   @Get(":id") get(
     @Req() req: IsmsRequest,
     @Param("id") id: string,

@@ -1,0 +1,106 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useInterfaceLocale } from "../../i18n/use-locale";
+import { translate } from "../../i18n/translate";
+import {
+  request,
+  type Content,
+  type Submission,
+} from "../../forms/forms-client";
+import { Questionnaire } from "../../forms/questionnaire";
+import "../../forms/forms.css";
+
+type HistoryItem = { id: string; title: string; submittedAt: string };
+type Answer = { content: Content; submission: Submission };
+
+export default function QuestionnaireHistoryPage() {
+  const [locale] = useInterfaceLocale();
+  const t = (fr: string, en: string) => translate(locale, fr, en);
+  const [items, setItems] = useState<HistoryItem[] | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const task = selected
+      ? request<Answer>(
+          `forms/history/me/${encodeURIComponent(selected)}`,
+        ).then((value) => {
+          if (active) setAnswer(value);
+        })
+      : request<HistoryItem[]>("forms/history/me").then((value) => {
+          if (active) setItems(value);
+        });
+    void task.catch((e: Error) => {
+      if (active) setError(e.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selected]);
+
+  function select(id: string | null) {
+    setError("");
+    setAnswer(null);
+    setSelected(id);
+  }
+
+  return (
+    <main className="forms-workspace forms-participant">
+      <nav className="form-toolbar" aria-label={t("Navigation", "Navigation")}>
+        <a href="/">{t("Retour à l’accueil", "Back to home")}</a>
+        {selected && (
+          <button type="button" onClick={() => select(null)}>
+            {t("Retour à mes réponses", "Back to my answers")}
+          </button>
+        )}
+      </nav>
+      {error && <p role="alert">{error}</p>}
+      {selected ? (
+        answer ? (
+          <Questionnaire
+            key={selected}
+            content={answer.content}
+            locale={answer.submission.locale}
+            available={[answer.submission.locale]}
+            onLanguage={() => undefined}
+            submission={answer.submission}
+          />
+        ) : (
+          !error && <p role="status">{t("Chargement…", "Loading…")}</p>
+        )
+      ) : (
+        <section className="form-card">
+          <h1>
+            {t("Mes réponses aux questionnaires", "My questionnaire answers")}
+          </h1>
+          {items?.length ? (
+            <ul>
+              {items.map((item) => (
+                <li key={item.id}>
+                  <button type="button" onClick={() => select(item.id)}>
+                    {item.title}
+                  </button>{" "}
+                  <time dateTime={item.submittedAt}>
+                    {new Date(item.submittedAt).toLocaleString(locale)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          ) : items ? (
+            <p>
+              {t(
+                "Vous n’avez envoyé aucune réponse.",
+                "You have not submitted any answers.",
+              )}
+            </p>
+          ) : (
+            !error && <p role="status">{t("Chargement…", "Loading…")}</p>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

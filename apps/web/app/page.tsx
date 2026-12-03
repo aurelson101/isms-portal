@@ -3726,6 +3726,13 @@ export function Portal({
               )}
             </div>
             <footer className="personal-tools-footer">
+              <a href="/profile/questionnaires">
+                {translate(
+                  locale,
+                  "Mes réponses aux questionnaires",
+                  "My questionnaire answers",
+                )}
+              </a>
               <button type="button" onClick={() => setToolsOpen(false)}>
                 {translate(locale, "Fermer mon espace", "Close my workspace")}
               </button>

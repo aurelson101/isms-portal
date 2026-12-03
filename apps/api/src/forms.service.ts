@@ -627,6 +627,65 @@ export class FormsService {
     )
       throw new ForbiddenException("This form is reserved for its recipients");
   }
+  async responseHistory(username: string) {
+    const user = username.trim().toLowerCase();
+    const responsePrefix = "forms.response.";
+    const suffix = "." + hash(user);
+    const rows = await this.prisma.applicationSetting.findMany({
+      where: { key: { startsWith: responsePrefix, endsWith: suffix } },
+      select: { key: true, value: true },
+    });
+    const submissions = rows
+      .map(({ key, value }) => ({
+        id: key.slice(responsePrefix.length, -suffix.length),
+        response: value as unknown as FormResponse,
+      }))
+      .filter(({ response }) => response.username === user);
+    if (!submissions.length) return [];
+    const forms = await this.prisma.applicationSetting.findMany({
+      where: { key: { in: submissions.map(({ id }) => prefix + id) } },
+      select: { value: true },
+    });
+    const byId = new Map(
+      forms.map(({ value }) => {
+        const form = value as unknown as PortalForm;
+        return [form.id, form];
+      }),
+    );
+    return submissions
+      .flatMap(({ id, response }) => {
+        const form = byId.get(id);
+        if (!form) return [];
+        const translated = form.translations[response.locale];
+        return [
+          {
+            id,
+            title: translated?.title ?? form.content.title,
+            submittedAt: response.submittedAt,
+          },
+        ];
+      })
+      .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  }
+
+  async ownResponse(id: string, username: string) {
+    if (!/^[a-f0-9-]{36}$/u.test(id)) throw new NotFoundException();
+    const user = username.trim().toLowerCase();
+    const row = await this.prisma.applicationSetting.findUnique({
+      where: { key: `forms.response.${id}.${hash(user)}` },
+    });
+    const submission = row?.value as unknown as FormResponse | undefined;
+    if (!submission || submission.username !== user)
+      throw new NotFoundException();
+    const form = await this.read(id);
+    return {
+      content: participantContent(
+        form.translations[submission.locale] ?? form.content,
+      ),
+      submission,
+    };
+  }
+
   async participant(id: string, username: string, requested?: string) {
     const f = await this.read(id);
     this.authorize(f, username);

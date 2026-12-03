@@ -1,7 +1,8 @@
 "use client";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useBranding } from "../../branding";
 import { useInterfaceLocale } from "../../i18n/use-locale";
+import { translate } from "../../i18n/translate";
 import { Questionnaire } from "../questionnaire";
 import {
   request,
@@ -35,6 +36,11 @@ export default function FormResponsePage({
   const [selected, setSelected] = useState<FormLocale | null>(null);
   const [data, setData] = useState<Participant | null>(null);
   const [error, setError] = useState("");
+  const completionActions = useRef<HTMLElement>(null);
+  const completed = Boolean(data?.submission);
+  useEffect(() => {
+    if (completed) completionActions.current?.focus();
+  }, [completed]);
   useEffect(() => {
     let active = true;
     request<Participant>(`forms/${id}?locale=${selected ?? locale}`)
@@ -62,6 +68,29 @@ export default function FormResponsePage({
           <span>{branding.title}</span>
         </a>
       </header>
+      {data?.submission && (
+        <nav
+          ref={completionActions}
+          tabIndex={-1}
+          className="form-toolbar"
+          aria-label={translate(
+            locale,
+            "Après le questionnaire",
+            "After the questionnaire",
+          )}
+        >
+          <a href="/">
+            {translate(locale, "Retour à l’accueil", "Back to home")}
+          </a>
+          <a href="/profile/questionnaires">
+            {translate(
+              locale,
+              "Mes réponses aux questionnaires",
+              "My questionnaire answers",
+            )}
+          </a>
+        </nav>
+      )}
       {error ? (
         <p role="alert">{error}</p>
       ) : data ? (

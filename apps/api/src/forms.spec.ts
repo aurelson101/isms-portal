@@ -89,9 +89,18 @@ function setup() {
           rows.get(where.key) ?? null,
       ),
       findMany: vi.fn(
-        async ({ where }: { where: { key: { startsWith: string } } }) =>
-          [...rows.values()].filter((row) =>
-            row.key.startsWith(where.key.startsWith),
+        async ({
+          where,
+        }: {
+          where: {
+            key: { startsWith?: string; endsWith?: string; in?: string[] };
+          };
+        }) =>
+          [...rows.values()].filter(
+            ({ key }) =>
+              (!where.key.startsWith || key.startsWith(where.key.startsWith)) &&
+              (!where.key.endsWith || key.endsWith(where.key.endsWith)) &&
+              (!where.key.in || where.key.in.includes(key)),
           ),
       ),
       upsert: vi.fn(
@@ -290,6 +299,22 @@ describe("form management, tracking and schedules", () => {
     await expect(
       service.participant(f.id, "person@example.test"),
     ).rejects.toThrow(ForbiddenException);
+    const history = await service.responseHistory("PERSON@example.test");
+    expect(history).toEqual([
+      expect.objectContaining({ id: f.id, title: f.content.title }),
+    ]);
+    expect(await service.responseHistory("stranger@example.test")).toEqual([]);
+    await expect(
+      service.ownResponse(f.id, "stranger@example.test"),
+    ).rejects.toThrow();
+    await expect(
+      service.ownResponse(f.id, "person@example.test"),
+    ).resolves.toMatchObject({
+      submission: {
+        username: "person@example.test",
+        results: [expect.objectContaining({ answer: ["b"] })],
+      },
+    });
     if (!("revision" in archived)) throw Error("Missing form");
     await service.lifecycle(f.id, archived.revision, "delete");
     expect([...rows.keys()].some((key) => key.includes(f.id))).toBe(false);

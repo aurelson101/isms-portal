@@ -1,4 +1,10 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "After the questionnaire": "Después del cuestionario",
+  "Back to home": "Volver al inicio",
+  "My questionnaire answers": "Mis respuestas a cuestionarios",
+  "Back to my answers": "Volver a mis respuestas",
+  "You have not submitted any answers.":
+    "Todavía no has enviado ninguna respuesta.",
   "Customize link": "Personalizar enlace",
   "Change only the name after /forms/. Previous links will remain valid.":
     "Cambie solo el nombre después de /forms/. Los enlaces anteriores seguirán siendo válidos.",
@@ -291,6 +297,12 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "After the questionnaire": "Po vyplnení dotazníka",
+  "Back to home": "Späť na úvodnú stránku",
+  "My questionnaire answers": "Moje odpovede na dotazníky",
+  "Back to my answers": "Späť na moje odpovede",
+  "You have not submitted any answers.":
+    "Zatiaľ ste neodoslali žiadne odpovede.",
   "Customize link": "Prispôsobiť odkaz",
   "Change only the name after /forms/. Previous links will remain valid.":
     "Zmeňte iba názov za /forms/. Predchádzajúce odkazy zostanú platné.",
