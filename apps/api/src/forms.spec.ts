@@ -214,7 +214,20 @@ describe("forms role restrictions and lifecycle", () => {
     const f = await service.save(draft(), "admin");
     const published = await service.status(f.id, f.revision, "published");
     await expect(
-      service.participant(f.id, "stranger@example.test"),
+      service.participant(published.slug ?? f.id, "stranger@example.test"),
+    ).resolves.toMatchObject({
+      readOnly: true,
+      submission: null,
+      draftAnswers: null,
+      saveProgress: false,
+    });
+    const guest = await service.participant(f.id, "stranger@example.test");
+    expect(guest.content.questions[0]).not.toHaveProperty("correct");
+    await expect(
+      service.submit(f.id, "stranger@example.test", {
+        locale: "fr",
+        answers: { q1: ["b"] },
+      }),
     ).rejects.toThrow(ForbiddenException);
     await expect(
       service.save({ ...draft(), revision: published.revision }, "admin", f.id),
@@ -647,7 +660,7 @@ describe("optional form features", () => {
       [first.id, second.id],
     );
   });
-  it("renames published links while keeping old invitations and access restrictions", async () => {
+  it("renames published links while preserving invitations and read-only access", async () => {
     const { service } = setup();
     const f = await service.save(draft(), "admin");
     const published = await service.status(f.id, f.revision, "published");
@@ -662,6 +675,10 @@ describe("optional form features", () => {
     expect((await service.participant(f.slug!, "person@example.test")).id).toBe(
       f.id,
     );
+    await expect(
+      service.participant(updated.slug!, "outsider@example.test"),
+    ).resolves.toMatchObject({ readOnly: true, submission: null });
+    await service.status(f.id, updated.revision, "closed");
     await expect(
       service.participant(updated.slug!, "outsider@example.test"),
     ).rejects.toThrow(ForbiddenException);

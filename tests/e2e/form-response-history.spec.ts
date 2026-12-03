@@ -66,6 +66,15 @@ test("a participant can return home and reopen their submitted answers", async (
         content,
         submission: null,
       },
+      "/api/forms/shared-survey": {
+        id: "shared-survey",
+        status: "published",
+        readOnly: true,
+        locale: "en",
+        languages: ["en"],
+        content,
+        submission: null,
+      },
       "/api/forms/survey/responses": submission,
       "/api/forms/history/me": [
         {
@@ -80,6 +89,17 @@ test("a participant can return home and reopen their submitted answers", async (
       json: responses[pathname] ?? (pathname === "/api/branding" ? {} : []),
     });
   });
+  await page.goto("/forms/shared-survey");
+  await expect(
+    page.getByRole("heading", { name: "Workplace survey" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Your feedback" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Submit my answers" }),
+  ).toHaveCount(0);
+
   await page.goto("/forms/survey");
   await page
     .getByRole("textbox", { name: "Your feedback" })

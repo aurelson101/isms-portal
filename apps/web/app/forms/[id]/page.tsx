@@ -20,6 +20,7 @@ type Participant = {
   submission: Submission | null;
   closesAt?: string | null;
   saveProgress?: boolean;
+  readOnly?: boolean;
   draftAnswers?: {
     locale: string;
     answers: Record<string, string | string[]>;
@@ -52,9 +53,10 @@ export default function FormResponsePage({
         if (active) {
           setData(value);
           setError("");
-          void request(`forms/${id}/activity`, "POST", {
-            event: "opened",
-          }).catch(() => undefined);
+          if (!value.readOnly)
+            void request(`forms/${id}/activity`, "POST", {
+              event: "opened",
+            }).catch(() => undefined);
         }
       })
       .catch((e: Error) => {
@@ -129,6 +131,7 @@ export default function FormResponsePage({
           onActivity={async (event) => {
             await request(`forms/${id}/activity`, "POST", { event });
           }}
+          readOnly={data.readOnly}
           closed={data.status === "closed"}
           onSubmit={async (answers) => {
             const submission = await request<Submission>(

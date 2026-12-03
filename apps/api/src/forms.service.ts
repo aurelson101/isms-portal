@@ -688,13 +688,17 @@ export class FormsService {
 
   async participant(id: string, username: string, requested?: string) {
     const f = await this.read(id);
-    this.authorize(f, username);
+    const user = username.trim().toLowerCase();
+    const isRecipient = f.recipients.includes(user);
+    if (!isRecipient && (f.status !== "published" || expired(f)))
+      throw new ForbiddenException("This form is reserved for its recipients");
+    if (isRecipient) this.authorize(f, user);
     id = f.id;
-    const previous = await this.prisma.applicationSetting.findUnique({
-      where: {
-        key: `forms.response.${id}.${hash(username.trim().toLowerCase())}`,
-      },
-    });
+    const previous = isRecipient
+      ? await this.prisma.applicationSetting.findUnique({
+          where: { key: `forms.response.${id}.${hash(user)}` },
+        })
+      : null;
     const submitted = previous?.value as { locale: FormLocale } | undefined;
     const selected =
       submitted?.locale ??
@@ -706,16 +710,18 @@ export class FormsService {
       id,
       status: f.status === "published" && expired(f) ? "closed" : f.status,
       closesAt: f.settings?.closesAt ?? null,
-      saveProgress: f.settings?.saveProgress === true,
-      draftAnswers: f.settings?.saveProgress
-        ? ((
-            await this.prisma.applicationSetting.findUnique({
-              where: {
-                key: `forms.draft.${id}.${hash(username.trim().toLowerCase())}`,
-              },
-            })
-          )?.value as { locale?: string; answers?: unknown } | null)
-        : null,
+      readOnly: !isRecipient,
+      saveProgress: isRecipient && f.settings?.saveProgress === true,
+      draftAnswers:
+        isRecipient && f.settings?.saveProgress
+          ? ((
+              await this.prisma.applicationSetting.findUnique({
+                where: {
+                  key: `forms.draft.${id}.${hash(username.trim().toLowerCase())}`,
+                },
+              })
+            )?.value as { locale?: string; answers?: unknown } | null)
+          : null,
       languages: f.languages,
       locale: selected,
       content: participantContent(c),
