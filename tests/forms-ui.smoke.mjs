@@ -225,7 +225,9 @@ try {
     .getByRole("link", { name: "Formulaires et questionnaires", exact: true })
     .waitFor();
   await page
-    .getByRole("button", { name: "Classification — English (10 questions)" })
+    .getByRole("button", {
+      name: "Example — Classification in English (10 questions)",
+    })
     .click();
   assert.equal(
     await page.locator(".forms-workspace select").first().inputValue(),
@@ -233,7 +235,9 @@ try {
   );
   page.once("dialog", (dialog) => dialog.accept());
   await page
-    .getByRole("button", { name: "Classification — Français (10 questions)" })
+    .getByRole("button", {
+      name: "Exemple — Classification en français (10 questions)",
+    })
     .click();
   const questionCards = page.locator(".forms-question-editor .form-question");
   await page
@@ -387,7 +391,50 @@ try {
     ).pathname.replace(/^\/([A-Z]:)/, "$1"),
     fullPage: false,
   });
+  await page.goBack();
+  await page.locator(".forms-editor").waitFor();
+  await page.waitForFunction(
+    (expected) =>
+      document.querySelector(".forms-title-input")?.value === expected,
+    form.content.title,
+    { timeout: 5000 },
+  );
+  const backTitle = await page.locator(".forms-title-input").inputValue();
+  assert.ok(
+    backTitle.startsWith("Exemple —"),
+    `Back title: ${JSON.stringify(backTitle)}; history: ${JSON.stringify(await page.evaluate(() => window.history.state.ismsForms))}`,
+  );
+  await page.goForward();
+  await page.locator(".forms-overview").waitFor();
   await page.locator(".forms-overview .form-list-item").first().click();
+  await page
+    .locator("#moderator-navigation")
+    .getByRole("link", { name: "Formulaires et questionnaires", exact: true })
+    .click();
+  await page.locator(".forms-overview").waitFor();
+  await page.locator(".forms-overview .form-list-item").first().click();
+  const savedTitle = await page.locator(".forms-title-input").inputValue();
+  await page.locator(".forms-title-input").fill(savedTitle + " - unsaved");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page
+    .locator("#moderator-navigation")
+    .getByRole("link", { name: "Formulaires et questionnaires", exact: true })
+    .click();
+  assert.equal(
+    await page.locator(".forms-title-input").inputValue(),
+    savedTitle + " - unsaved",
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .locator("#moderator-navigation")
+    .getByRole("link", { name: "Formulaires et questionnaires", exact: true })
+    .click();
+  await page.locator(".forms-overview").waitFor();
+  await page.locator(".forms-overview .form-list-item").first().click();
+  assert.equal(
+    await page.locator(".forms-title-input").inputValue(),
+    savedTitle,
+  );
 
   await responsive("moderator");
   await page.getByRole("button", { name: "Publier", exact: true }).click();
@@ -484,6 +531,25 @@ try {
   await page.getByText("Lectures confirmées", { exact: true }).waitFor();
   await responsive("admin");
   await page
+    .locator("#admin-navigation")
+    .getByRole("button", { name: "Formulaires et questionnaires", exact: true })
+    .click();
+  await page.locator(".forms-overview").waitFor();
+  await page.goBack();
+  await page
+    .getByRole("heading", { name: "Résultats et envois", exact: true })
+    .waitFor();
+  await page
+    .locator("#admin-navigation")
+    .getByRole("button", { name: "Aide", exact: true })
+    .click();
+  await page.locator(".forms-editor").waitFor({ state: "detached" });
+  await page.goBack();
+  await page
+    .getByRole("heading", { name: "Résultats et envois", exact: true })
+    .waitFor();
+
+  await page
     .getByRole("button", { name: "Exporter les statistiques", exact: true })
     .waitFor();
   await mkdir(new URL("../test-results/forms/", import.meta.url), {
@@ -506,7 +572,9 @@ try {
   await page.getByText("Aucun questionnaire.", { exact: true }).waitFor();
   assert.equal(form, null);
   await page
-    .getByRole("button", { name: "Classification — Français (10 questions)" })
+    .getByRole("button", {
+      name: "Exemple — Classification en français (10 questions)",
+    })
     .click();
   await page
     .getByLabel("Ou ajouter un ou plusieurs e-mails", { exact: false })

@@ -5,6 +5,10 @@ import { fetchWithTimeout as fetch } from "../http-client";
 import { api } from "./api-client";
 import { DocumentsPanel } from "./documents-panel";
 import { LanguagesPanel } from "./languages-panel";
+import {
+  pushManagementSection,
+  requestFormsNavigation,
+} from "../forms/forms-navigation";
 import { FormsPanel } from "../forms/forms-panel";
 import { GedPanel } from "./ged-panel";
 import { LanguageButtons, ProfileLanguage } from "../language-controls";
@@ -1225,9 +1229,9 @@ export default function Admin() {
     };
   }, []);
   const selectTab = (next: Tab) => {
+    if (!requestFormsNavigation(next === "forms" ? "home" : "leave")) return;
     activateTab(next);
-    if (window.location.hash !== `#${next}`)
-      window.history.pushState(window.history.state, "", `#${next}`);
+    pushManagementSection(`#${next}`);
     window.scrollTo({
       top: 0,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches

@@ -1,4 +1,9 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Examples to adapt": "Ejemplos para adaptar",
+  "Example loaded: adapt the questions and recipients before sharing.":
+    "Ejemplo cargado: adapte las preguntas y los destinatarios antes de compartirlo.",
+  "An operation is in progress. Wait before switching pages.":
+    "Hay una operación en curso. Espere antes de cambiar de página.",
   "Question actions": "Acciones de la pregunta",
   "Move question up": "Subir la pregunta",
   "Move question down": "Bajar la pregunta",
@@ -164,6 +169,11 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Examples to adapt": "Príklady na úpravu",
+  "Example loaded: adapt the questions and recipients before sharing.":
+    "Príklad bol načítaný: pred zdieľaním upravte otázky a príjemcov.",
+  "An operation is in progress. Wait before switching pages.":
+    "Prebieha operácia. Pred zmenou stránky počkajte.",
   "Question actions": "Akcie otázky",
   "Move question up": "Posunúť otázku nahor",
   "Move question down": "Posunúť otázku nadol",

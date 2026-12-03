@@ -13,6 +13,8 @@ import {
   type Results,
   type Submission,
 } from "./forms-client";
+import { readFormLocation } from "./forms-navigation";
+import { useFormNavigation } from "./use-form-navigation";
 import { copyQuestion, moveQuestion } from "./question-editor";
 import { Questionnaire } from "./questionnaire";
 import { FormDelivery, FormsEmailPreview } from "./forms-delivery";
@@ -42,6 +44,26 @@ const empty = (): PortalForm => ({
   recipients: [],
   status: "draft",
 });
+function initialForm(templateLocale?: "fr" | "en"): PortalForm {
+  const form = empty();
+  if (templateLocale) {
+    form.source = templateLocale;
+    form.languages = [templateLocale];
+    form.content = structuredClone(
+      templateLocale === "fr"
+        ? classificationTemplate.content
+        : classificationTemplate.translations.en,
+    ) as Content;
+    form.content.title = `${templateLocale === "fr" ? "Exemple" : "Example"} — ${form.content.title}`;
+    form.content.description =
+      (templateLocale === "fr"
+        ? "Exemple de questionnaire à adapter avant diffusion."
+        : "Example questionnaire to adapt before sharing.") +
+      "\n\n" +
+      form.content.description;
+  }
+  return form;
+}
 export function FormsPanel({
   embedded = false,
   interfaceLocale,
@@ -104,6 +126,7 @@ export function FormsPanel({
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
+      event.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -126,8 +149,14 @@ export function FormsPanel({
     setPreview(false);
     setTestResult(null);
   };
-  const open = async (id: string) => {
+  const open = async (
+    id: string,
+    recordHistory = true,
+    requestedView?: string,
+    guard = true,
+  ) => {
     if (
+      guard &&
       dirty &&
       !window.confirm(
         t(
@@ -139,19 +168,28 @@ export function FormsPanel({
       return;
     await run(async () => {
       const f = await request<PortalForm>(`admin/forms/${id}`);
+      const nextView =
+        requestedView ?? (f.status === "draft" ? "edit" : "results");
+      if (recordHistory)
+        navigation.navigate({ kind: "form", id: f.id, view: nextView });
       setForm(f);
-      setView(f.status === "draft" ? "edit" : "results");
+      setView(nextView);
       setSendDate("");
       setTestResult(null);
-      if (f.status !== "draft")
+      if (nextView === "results")
         setResults(await request<Results>(`admin/forms/${id}/results`));
       setDirty(false);
-      if (f.status === "draft") setResults(null);
-      setPreview(false);
+      if (nextView !== "results") setResults(null);
+      setPreview(nextView === "preview");
     });
   };
-  const create = (templateLocale?: "fr" | "en") => {
+  const create = (
+    templateLocale?: "fr" | "en",
+    recordHistory = true,
+    guard = true,
+  ) => {
     if (
+      guard &&
       dirty &&
       !window.confirm(
         t(
@@ -161,16 +199,9 @@ export function FormsPanel({
       )
     )
       return;
-    const f = empty();
-    if (templateLocale) {
-      f.source = templateLocale;
-      f.languages = [templateLocale];
-      f.content = structuredClone(
-        templateLocale === "fr"
-          ? classificationTemplate.content
-          : classificationTemplate.translations.en,
-      ) as Content;
-    }
+    const f = initialForm(templateLocale);
+    if (recordHistory)
+      navigation.navigate({ kind: templateLocale ?? "new", view: "edit" });
     setForm(f);
     setView("edit");
     setTestResult(null);
@@ -178,7 +209,14 @@ export function FormsPanel({
     setResults(null);
     setPreview(false);
     setError("");
-    setNotice("");
+    setNotice(
+      templateLocale
+        ? t(
+            "Exemple chargé : adaptez les questions et les destinataires avant diffusion.",
+            "Example loaded: adapt the questions and recipients before sharing.",
+          )
+        : "",
+    );
   };
   const save = async (): Promise<PortalForm> => {
     if (!form) throw new Error("No form selected");
@@ -194,6 +232,7 @@ export function FormsPanel({
         recipients: form.recipients,
       },
     );
+    navigation.navigate({ kind: "form", id: saved.id, view }, true);
     setForm(saved);
     setDirty(false);
     setList(await request<Summary[]>("admin/forms"));
@@ -246,6 +285,48 @@ export function FormsPanel({
       ),
     );
   };
+  const navigation = useFormNavigation({
+    ready: Boolean(identity?.isAdmin || identity?.isModerator),
+    busy,
+    dirty,
+    confirmDiscard: () =>
+      window.confirm(
+        t(
+          "Abandonner les modifications non enregistrées ?",
+          "Discard unsaved changes?",
+        ),
+      ),
+    onHome: () => {
+      setForm(null);
+      setDirty(false);
+      setPreview(false);
+      setResults(null);
+      setError("");
+      setNotice("");
+      setFilter("active");
+      setListSearch("");
+      void request<Summary[]>("admin/forms")
+        .then(setList)
+        .catch((e: Error) => setError(e.message));
+    },
+    onOpen: (id, selectedView) => {
+      void open(id, false, selectedView, false);
+    },
+    onNew: (kind) => create(kind === "new" ? undefined : kind, false, false),
+    onBusy: () =>
+      setNotice(
+        t(
+          "Opération en cours. Patientez avant de changer de page.",
+          "An operation is in progress. Wait before switching pages.",
+        ),
+      ),
+  });
+  const recordLocation = navigation.navigate;
+  useEffect(() => {
+    if (!form) return;
+    const location = readFormLocation();
+    if (location.kind !== "home") recordLocation({ ...location, view }, true);
+  }, [form, view, recordLocation]);
   const displayed = form?.content;
   const editingLocale = form?.source ?? "fr";
   const updateContent = (c: Content) => {
@@ -322,11 +403,14 @@ export function FormsPanel({
             <button disabled={busy} onClick={() => create()}>
               {t("Nouveau formulaire", "New form")}
             </button>
+            <span className="forms-examples-label">
+              {t("Exemples à adapter", "Examples to adapt")}
+            </span>
             <button disabled={busy} onClick={() => create("fr")}>
-              Classification — Français (10 questions)
+              Exemple — Classification en français (10 questions)
             </button>
             <button disabled={busy} onClick={() => create("en")}>
-              Classification — English (10 questions)
+              Example — Classification in English (10 questions)
             </button>
           </div>
           <div
@@ -391,22 +475,7 @@ export function FormsPanel({
                   <button
                     className="forms-back"
                     disabled={busy}
-                    onClick={() => {
-                      if (
-                        dirty &&
-                        !window.confirm(
-                          t(
-                            "Abandonner les modifications non enregistrées ?",
-                            "Discard unsaved changes?",
-                          ),
-                        )
-                      )
-                        return;
-                      setForm(null);
-                      setDirty(false);
-                      setPreview(false);
-                      setResults(null);
-                    }}
+                    onClick={() => navigation.home()}
                   >
                     ← {t("Mes formulaires", "My forms")}
                   </button>
@@ -996,6 +1065,11 @@ export function FormsPanel({
                               recipients: [],
                             },
                           );
+                          navigation.navigate({
+                            kind: "form",
+                            id: copy.id,
+                            view: "edit",
+                          });
                           setForm(copy);
                           setFilter("active");
                           setView("edit");

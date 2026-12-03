@@ -1095,3 +1095,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+.forms-examples-label {
+  align-self: center;
+  padding: 8px 4px;
+  color: #616161;
+  font-size: 14px;
+}
+.forms-editor-heading {
+  scroll-margin-top: 100px;
+}
+@media (max-width: 600px) {
+  .forms-examples-label {
+    flex-basis: 100%;
+    padding-top: 12px;
+    font-weight: 600;
+  }
+}

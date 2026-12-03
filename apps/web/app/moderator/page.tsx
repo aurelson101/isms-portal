@@ -15,6 +15,10 @@ import { Icon } from "../icons";
 import { useBranding } from "../branding";
 import { responseMessage } from "../request-errors";
 
+import {
+  pushManagementSection,
+  requestFormsNavigation,
+} from "../forms/forms-navigation";
 import { FormsPanel } from "../forms/forms-panel";
 import { MetadataForm, VersionForm } from "./document-forms";
 import { ManagementViewToggle, useManagementView } from "../management-view";
@@ -312,7 +316,9 @@ export default function ModeratorPage() {
     setMetadataEditing(null);
   };
   const selectView = (section: string) => {
-    if (busy) return false;
+    if (busy || !requestFormsNavigation(section === "forms" ? "home" : "leave"))
+      return false;
+    pushManagementSection(`#moderator-${section}`);
     setActiveSection(section);
     setNavigationOpen(false);
     return true;
@@ -344,7 +350,7 @@ export default function ModeratorPage() {
   );
   const currentSpace = editable.find((space) => space.slug === selectedSpace);
   const selectSpace = (slug: string) => {
-    if (busy) return false;
+    if (busy || !requestFormsNavigation("leave")) return false;
     if (spaceFilter.current !== slug) {
       if (!canDiscard()) return false;
       closeEditor(true);
@@ -352,6 +358,7 @@ export default function ModeratorPage() {
       setSelectedSpace(slug);
       loadPage(1);
     }
+    pushManagementSection("#moderator-documents");
     setActiveSection("documents");
     setNavigationOpen(false);
     return true;
@@ -635,6 +642,7 @@ export default function ModeratorPage() {
                           : undefined
                       }
                       onClick={(event) => {
+                        event.preventDefault();
                         if (
                           !(section === "documents"
                             ? selectSpace("")
@@ -682,6 +690,7 @@ export default function ModeratorPage() {
                                     : undefined
                                 }
                                 onClick={(event) => {
+                                  event.preventDefault();
                                   if (!selectSpace(space.slug!))
                                     event.preventDefault();
                                 }}
@@ -832,8 +841,9 @@ export default function ModeratorPage() {
               <a
                 href="#moderator-permissions"
                 onClick={(event) => {
-                  if (!selectView("permissions")) event.preventDefault();
-                  else profileDetails.current?.removeAttribute("open");
+                  event.preventDefault();
+                  if (selectView("permissions"))
+                    profileDetails.current?.removeAttribute("open");
                 }}
               >
                 {t("Mes droits documentaires", "My document permissions")}
