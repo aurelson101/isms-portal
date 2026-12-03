@@ -41,6 +41,16 @@ panel; select individuals or Add results. Bulk addition adds only the displayed
 results. Alternatively paste email addresses separated by semicolons or newlines.
 A maximum of 200 unique valid email addresses is enforced.
 
+Groups and distribution lists are searched by name, mail and proxy address within
+the configured directory base, including distribution groups outside the security
+ACL group filter. Preview members, then Add members to expand the list into
+individual active user addresses. No invitation is sent to the group itself:
+recipients need their own signed-in address to respond. Expansion follows the
+connector's nested-group setting. Membership is captured when adding the list,
+not dynamically at send time. Lists exceeding 200 members are rejected rather
+than truncated; combined selections must also remain within 200. This searches
+LDAP/AD groups; cloud-only or dynamic Exchange lists are not resolved by LDAP.
+
 Publish, review recipients and choose **Send now** or schedule a date/time with
 its timezone. Sending now cancels a pending schedule. The worker processes scheduled
 forms periodically, so actual sending may follow the selected time. Each person

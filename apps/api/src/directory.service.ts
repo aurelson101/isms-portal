@@ -315,7 +315,7 @@ export class DirectoryService {
     };
   }
 
-  async searchGroups(query: string) {
+  async searchGroups(query: string, mailRecipients = false) {
     const term = query.trim().slice(0, 120);
     if (term.length < 2) return [];
     const connections = await this.prisma.directoryConnection.findMany({
@@ -335,6 +335,7 @@ export class DirectoryService {
         distinguishedName: string;
         description: string | null;
         memberCount: number;
+        email?: string | null;
       }
     >();
     const errors: string[] = [];
@@ -346,14 +347,22 @@ export class DirectoryService {
           throw new Error("Invalid group attribute");
         const { client } = await this.bindWithFallback(connection);
         try {
-          const nameFilter = escapeFilter`(${connection.groupAttribute}=*${term}*)`;
+          const nameFilter = mailRecipients
+            ? escapeFilter`(|(${connection.groupAttribute}=*${term}*)(displayName=*${term}*)(mail=*${term}*)(proxyAddresses=smtp:*${term}*))`
+            : escapeFilter`(${connection.groupAttribute}=*${term}*)`;
           const result = await client.search(
-            connection.groupBaseDn || connection.baseDn,
+            mailRecipients
+              ? connection.baseDn
+              : connection.groupBaseDn || connection.baseDn,
             {
               scope: "sub",
-              filter: `(&${connection.groupFilter}${nameFilter})`,
+              filter: `(&${mailRecipients ? "(objectClass=group)" : connection.groupFilter}${nameFilter})`,
               sizeLimit: 20,
-              attributes: [connection.groupAttribute, "description", "member"],
+              attributes: [
+                connection.groupAttribute,
+                "description",
+                ...(mailRecipients ? ["mail"] : ["member"]),
+              ],
             },
           );
           successfulConnections += 1;
@@ -364,6 +373,9 @@ export class DirectoryService {
               connectionId: connection.id,
               connectionName: connection.name,
               ...group,
+              ...(mailRecipients
+                ? { email: entry.mail ? String(entry.mail) : null }
+                : {}),
             });
           }
         } finally {
@@ -718,6 +730,30 @@ export class DirectoryService {
       });
       return { groups: groups.count, rules: rules.count };
     });
+  }
+
+  async formGroupRecipients(connectionId: string, distinguishedName: string) {
+    if (
+      typeof connectionId !== "string" ||
+      typeof distinguishedName !== "string" ||
+      distinguishedName.length > 2000
+    )
+      throw new BadRequestException("Invalid directory group");
+    const connection = await this.connection(connectionId);
+    if (!connection?.enabled)
+      throw new BadRequestException("LDAP/LDAPS connector is not active");
+    const dn = distinguishedName.trim();
+    const base = connection.baseDn.trim().toLowerCase();
+    if (!base || !dn.toLowerCase().endsWith(`,${base}`))
+      throw new BadRequestException(
+        "Group is outside the configured directory base",
+      );
+    const emails = await this.emailsForGroup(dn, connectionId);
+    if (emails.length > 200)
+      throw new BadRequestException(
+        `Ce groupe contient ${emails.length} destinataires : la limite est de 200 par formulaire. Sélectionnez des sous-groupes.`,
+      );
+    return { emails, count: emails.length };
   }
 
   async emailsForGroup(distinguishedName: string, connectionId?: string) {

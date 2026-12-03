@@ -26,6 +26,10 @@ class FormDto {
   @Allow() recipients?: unknown;
   @Allow() settings?: unknown;
 }
+class RecipientGroupDto {
+  @Allow() connectionId?: unknown;
+  @Allow() distinguishedName?: unknown;
+}
 class RevisionDto {
   @IsInt() @Min(1) revision!: number;
 }
@@ -61,6 +65,17 @@ export class FormsAdminController {
   }
   @Get("recipients") directoryUsers(@Query("q") q = "") {
     return this.directory.searchUsers(q);
+  }
+  @Get("recipient-groups") directoryGroups(@Query("q") q = "") {
+    return this.directory.searchGroups(q, true);
+  }
+  @Post("recipient-group-members") groupMembers(
+    @Body() body: RecipientGroupDto,
+  ) {
+    return this.directory.formGroupRecipients(
+      body.connectionId as string,
+      body.distinguishedName as string,
+    );
   }
   @Get(":id") get(@Param("id") id: string) {
     return this.forms.read(id);

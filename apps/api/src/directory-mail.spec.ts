@@ -3,6 +3,11 @@ import { DirectoryService } from "./directory.service";
 function setup(entries: unknown[]) {
   const connection = {
     id: "dc",
+    enabled: true,
+    groupAttribute: "cn",
+    groupFilter:
+      "(&(objectClass=group)(groupType:1.2.840.113556.1.4.803:=2147483648))",
+    groupBaseDn: "OU=Security,DC=example,DC=com",
     userFilter: "(objectClass=user)",
     emailAttribute: "mail",
     loginAttribute: "sAMAccountName",
@@ -11,7 +16,10 @@ function setup(entries: unknown[]) {
     baseDn: "DC=example,DC=com",
   };
   const prisma = {
-    directoryConnection: { findMany: vi.fn().mockResolvedValue([connection]) },
+    directoryConnection: {
+      findMany: vi.fn().mockResolvedValue([connection]),
+      findUnique: vi.fn().mockResolvedValue(connection),
+    },
   };
   const client = {
     search: vi.fn().mockResolvedValue({ searchEntries: entries }),
@@ -59,5 +67,42 @@ describe("AD mail recipients", () => {
       "LDAP recipient resolution failed",
     );
     expect(h.client.unbind).toHaveBeenCalled();
+  });
+  it("searches distribution groups by email beyond the security-group OU without widening ACL search", async () => {
+    const h = setup([
+      {
+        cn: "Tanger",
+        dn: "CN=Tanger,OU=Mail,DC=example,DC=com",
+        mail: "tanger@example.com",
+      },
+    ]);
+    const found = await h.service.searchGroups("tanger@example.com", true);
+    expect(found[0]).toMatchObject({
+      name: "Tanger",
+      email: "tanger@example.com",
+    });
+    expect(h.client.search.mock.calls[0][0]).toBe("DC=example,DC=com");
+    expect(h.client.search.mock.calls[0][1].filter).toContain(
+      "(mail=*tanger@example.com*)",
+    );
+    expect(h.client.search.mock.calls[0][1].filter).not.toContain("groupType");
+    await h.service.searchGroups("Tanger");
+    expect(h.client.search.mock.calls[1][1].filter).toContain("groupType");
+  });
+  it("rejects group expansion outside the configured base", async () => {
+    const h = setup([]);
+    await expect(
+      h.service.formGroupRecipients("dc", "CN=Other,DC=evil,DC=com"),
+    ).rejects.toThrow("outside");
+    expect(h.client.search).not.toHaveBeenCalled();
+  });
+  it("rejects oversized distribution lists instead of silently truncating them", async () => {
+    const h = setup(
+      Array.from({ length: 201 }, (_, n) => ({ mail: `user${n}@example.com` })),
+    );
+    h.client.search.mockResolvedValueOnce({ searchEntries: [{}] });
+    await expect(
+      h.service.formGroupRecipients("dc", "CN=All,DC=example,DC=com"),
+    ).rejects.toThrow("limite est de 200");
   });
 });

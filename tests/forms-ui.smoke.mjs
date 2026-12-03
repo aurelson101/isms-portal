@@ -83,6 +83,17 @@ await page.route("**/api/**", async (route) => {
         diagnostics: {},
       },
     };
+  else if (path === "/api/admin/forms/recipient-groups")
+    value = [
+      {
+        connectionId: "dc",
+        distinguishedName: "CN=Tanger,DC=example,DC=test",
+        name: "Tanger",
+        email: "tanger@example.test",
+      },
+    ];
+  else if (path === "/api/admin/forms/recipient-group-members")
+    value = { emails: ["person@example.test", "other@example.test"], count: 2 };
   else if (path === "/api/admin/forms/recipients")
     value = [
       {
@@ -311,6 +322,21 @@ try {
     .locator("input")
     .uncheck();
   await page
+    .getByRole("button", { name: "Voir les membres — Tanger", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Ajouter les membres", exact: true })
+    .click();
+  assert.equal(
+    await page.locator(".forms-recipient-results input:checked").count(),
+    2,
+  );
+  await page
+    .locator(".forms-recipient-results .form-choice")
+    .filter({ hasText: "other@example.test" })
+    .locator("input")
+    .uncheck();
+  await page
     .getByLabel("Autoriser les relances ciblées avec aperçu avant envoi", {
       exact: true,
     })
@@ -326,7 +352,7 @@ try {
       exact: true,
     })
     .fill("Sensibilisation");
-  const questionCards = page.locator(".forms-question-editor .form-question");
+  const questionCards = page.locator(".forms-question-editor .form-question[data-question-id]");
   await page
     .getByRole("button", { name: "Descendre la question 1", exact: true })
     .click();

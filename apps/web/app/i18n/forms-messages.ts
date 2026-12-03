@@ -1,4 +1,16 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Group search failed. Please retry.":
+    "La búsqueda de grupos ha fallado. Inténtelo de nuevo.",
+  "Groups and distribution lists": "Grupos y listas de distribución",
+  "Preview members, then add their individual addresses. Membership is captured when added; no message is sent to the group address.":
+    "Consulte los miembros y añada sus direcciones individuales. Los miembros se fijan al añadirlos; no se envía al grupo.",
+  "Preview members": "Ver miembros",
+  "No active member with an email address was found.":
+    "No se encontró ningún miembro activo con correo.",
+  "Add members": "Añadir miembros",
+  "Maximum 200 recipients, excluding duplicates. Nested groups follow the directory configuration.":
+    "Máximo 200 destinatarios sin duplicados. Los grupos anidados siguen la configuración del directorio.",
+
   Reminder: "Recordatorio",
   "Optional settings: enable reminders with preview, a deadline, progress saving and a campaign name for session comparison. Questions can depend on an earlier choice. Date, dropdown and five-star rating are available under Type. Required-field errors link to the affected field.":
     "Opciones: recordatorios con vista previa, fecha límite, guardar progreso y nombre de campaña para comparar sesiones. Las preguntas pueden depender de una opción anterior. Tipo incluye fecha, lista desplegable y cinco estrellas. Los errores obligatorios enlazan al campo afectado.",
@@ -270,6 +282,18 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Group search failed. Please retry.":
+    "Vyhľadávanie skupín zlyhalo. Skúste znova.",
+  "Groups and distribution lists": "Skupiny a distribučné zoznamy",
+  "Preview members, then add their individual addresses. Membership is captured when added; no message is sent to the group address.":
+    "Zobrazte členov a pridajte ich jednotlivé adresy. Členstvo sa zaznamená pri pridaní; na adresu skupiny sa neposiela.",
+  "Preview members": "Zobraziť členov",
+  "No active member with an email address was found.":
+    "Nenašiel sa žiadny aktívny člen s e-mailom.",
+  "Add members": "Pridať členov",
+  "Maximum 200 recipients, excluding duplicates. Nested groups follow the directory configuration.":
+    "Najviac 200 príjemcov bez duplicít. Vnorené skupiny sa riadia nastavením adresára.",
+
   Reminder: "Pripomenutie",
   "Optional settings: enable reminders with preview, a deadline, progress saving and a campaign name for session comparison. Questions can depend on an earlier choice. Date, dropdown and five-star rating are available under Type. Required-field errors link to the affected field.":
     "Voliteľné nastavenia: pripomenutia s náhľadom, termín, uloženie priebehu a názov kampane na porovnanie relácií. Otázky môžu závisieť od predchádzajúcej odpovede. Typ obsahuje dátum, rozbaľovací zoznam a päť hviezdičiek. Chyby povinných polí odkazujú na príslušné pole.",

@@ -4,6 +4,12 @@ import { translate } from "../i18n/translate";
 import { request, type FormLocale } from "./forms-client";
 import { searchText } from "./forms-insights";
 
+type Group = {
+  connectionId: string;
+  distinguishedName: string;
+  name: string;
+  email?: string | null;
+};
 type User = { username: string; displayName: string; email: string | null };
 export function RecipientSearch({
   locale,
@@ -19,6 +25,12 @@ export function RecipientSearch({
   const t = (fr: string, en: string) => translate(locale, fr, en);
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState<User[] | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [groupPreview, setGroupPreview] = useState<{
+    name: string;
+    emails: string[];
+  } | null>(null);
+  const [groupError, setGroupError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const generation = useRef(0);
@@ -33,10 +45,32 @@ export function RecipientSearch({
     const current = ++generation.current;
     setBusy(true);
     setError("");
+    setGroupError("");
+    setGroups([]);
+    setGroupPreview(null);
     try {
-      const found = await request<User[]>(
-        `admin/forms/recipients?q=${encodeURIComponent(query.trim())}`,
-      );
+      const [people, lists] = await Promise.allSettled([
+        request<User[]>(
+          `admin/forms/recipients?q=${encodeURIComponent(query.trim())}`,
+        ),
+        request<Group[]>(
+          `admin/forms/recipient-groups?q=${encodeURIComponent(query.trim())}`,
+        ),
+      ]);
+      if (current !== generation.current) return;
+      if (lists.status === "fulfilled") setGroups(lists.value);
+      else
+        setGroupError(
+          t(
+            "La recherche des groupes a échoué. Réessayez.",
+            "Group search failed. Please retry.",
+          ),
+        );
+      if (people.status === "rejected") {
+        setUsers([]);
+        throw people.reason;
+      }
+      const found = people.value;
       if (current !== generation.current) return;
       const unique = new Map<string, User>();
       for (const user of found)
@@ -82,6 +116,9 @@ export function RecipientSearch({
               generation.current++;
               setQuery(e.target.value);
               setUsers(null);
+              setGroups([]);
+              setGroupPreview(null);
+              setGroupError("");
               setBusy(false);
               setError("");
             }}
@@ -109,6 +146,105 @@ export function RecipientSearch({
         )}
       </p>
       {error && <p role="alert">{error}</p>}
+      {groupError && <p role="alert">{groupError}</p>}
+      {groups.length > 0 && (
+        <section className="forms-directory-groups">
+          <h3>
+            {t(
+              "Groupes et listes de distribution",
+              "Groups and distribution lists",
+            )}
+          </h3>
+          <p>
+            {t(
+              "Affichez les membres puis ajoutez leurs adresses individuelles. La liste est figée à l’ajout ; aucun message n’est envoyé au groupe lui-même.",
+              "Preview members, then add their individual addresses. Membership is captured when added; no message is sent to the group address.",
+            )}
+          </p>
+          <div className="forms-recipient-results">
+            {groups.map((group) => (
+              <div
+                className="form-toolbar"
+                key={`${group.connectionId}:${group.distinguishedName}`}
+              >
+                <span>
+                  <strong>{group.name}</strong>
+                  <small>{group.email}</small>
+                </span>
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    const current = ++generation.current;
+                    setBusy(true);
+                    setError("");
+                    setGroupPreview(null);
+                    try {
+                      const result = await request<{ emails: string[] }>(
+                        "admin/forms/recipient-group-members",
+                        "POST",
+                        {
+                          connectionId: group.connectionId,
+                          distinguishedName: group.distinguishedName,
+                        },
+                      );
+                      if (current === generation.current)
+                        setGroupPreview({
+                          name: group.name,
+                          emails: result.emails,
+                        });
+                    } catch (e) {
+                      if (current === generation.current)
+                        setError((e as Error).message);
+                    } finally {
+                      if (current === generation.current) setBusy(false);
+                    }
+                  }}
+                >
+                  {t("Voir les membres", "Preview members")} — {group.name}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {groupPreview && (
+        <section className="form-question">
+          <h3>
+            {groupPreview.name} — {groupPreview.emails.length}{" "}
+            {t("destinataire(s)", "recipient(s)")}
+          </h3>
+          <ul className="forms-recipient-results">
+            {groupPreview.emails.map((email) => (
+              <li key={email}>{email}</li>
+            ))}
+          </ul>
+          {!groupPreview.emails.length && (
+            <p>
+              {t(
+                "Aucun membre actif avec une adresse e-mail n’a été trouvé.",
+                "No active member with an email address was found.",
+              )}
+            </p>
+          )}
+          <button
+            disabled={
+              busy ||
+              !groupPreview.emails.length ||
+              new Set([...selected, ...groupPreview.emails]).size > 200
+            }
+            onClick={() => onAdd(groupPreview.emails)}
+          >
+            {t("Ajouter les membres", "Add members")}
+          </button>
+          <p>
+            {t(
+              "200 destinataires maximum, doublons exclus. Les groupes imbriqués suivent la configuration de l’annuaire.",
+              "Maximum 200 recipients, excluding duplicates. Nested groups follow the directory configuration.",
+            )}
+          </p>
+        </section>
+      )}
+
       {users !== null && (
         <>
           <div className="form-toolbar">
@@ -126,6 +262,9 @@ export function RecipientSearch({
                 generation.current++;
                 setQuery("");
                 setUsers(null);
+                setGroups([]);
+                setGroupPreview(null);
+                setGroupError("");
                 setBusy(false);
                 setError("");
               }}
