@@ -11,6 +11,7 @@ type Group = {
   email?: string | null;
 };
 type User = { username: string; displayName: string; email: string | null };
+type GroupMember = User & { email: string };
 export function RecipientSearch({
   locale,
   selected,
@@ -28,8 +29,9 @@ export function RecipientSearch({
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupPreview, setGroupPreview] = useState<{
     name: string;
-    emails: string[];
+    members: GroupMember[];
   } | null>(null);
+  const groupEmails = groupPreview?.members.map(({ email }) => email) ?? [];
   const [groupError, setGroupError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -179,18 +181,35 @@ export function RecipientSearch({
                     setError("");
                     setGroupPreview(null);
                     try {
-                      const result = await request<{ emails: string[] }>(
-                        "admin/forms/recipient-group-members",
-                        "POST",
-                        {
-                          connectionId: group.connectionId,
-                          distinguishedName: group.distinguishedName,
-                        },
-                      );
+                      const result = await request<{
+                        emails: string[];
+                        members?: GroupMember[];
+                      }>("admin/forms/recipient-group-members", "POST", {
+                        connectionId: group.connectionId,
+                        distinguishedName: group.distinguishedName,
+                      });
                       if (current === generation.current)
                         setGroupPreview({
                           name: group.name,
-                          emails: result.emails,
+                          members: (
+                            result.members ??
+                            result.emails.map((email) => ({
+                              email,
+                              username: "",
+                              displayName: "",
+                            }))
+                          )
+                            .slice()
+                            .sort((a, b) =>
+                              (
+                                a.displayName ||
+                                a.username ||
+                                a.email
+                              ).localeCompare(
+                                b.displayName || b.username || b.email,
+                                locale,
+                              ),
+                            ),
                         });
                     } catch (e) {
                       if (current === generation.current)
@@ -210,15 +229,36 @@ export function RecipientSearch({
       {groupPreview && (
         <section className="form-question">
           <h3>
-            {groupPreview.name} — {groupPreview.emails.length}{" "}
+            {groupPreview.name} — {groupEmails.length}{" "}
             {t("destinataire(s)", "recipient(s)")}
           </h3>
           <ul className="forms-recipient-results">
-            {groupPreview.emails.map((email) => (
-              <li key={email}>{email}</li>
+            {groupPreview.members.map(({ email, displayName, username }) => (
+              <li key={email}>
+                <label className="form-choice">
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(email)}
+                    disabled={
+                      busy ||
+                      (!selected.includes(email) && selected.length >= 200)
+                    }
+                    onChange={(event) =>
+                      event.target.checked ? onAdd([email]) : onRemove(email)
+                    }
+                  />
+                  <span>
+                    <strong>{displayName || username || email}</strong>
+                    {(displayName || username) && <small>{email}</small>}
+                    {username && username !== email && displayName && (
+                      <small>{username}</small>
+                    )}
+                  </span>
+                </label>
+              </li>
             ))}
           </ul>
-          {!groupPreview.emails.length && (
+          {!groupEmails.length && (
             <p>
               {t(
                 "Aucun membre actif avec une adresse e-mail n’a été trouvé.",
@@ -229,10 +269,10 @@ export function RecipientSearch({
           <button
             disabled={
               busy ||
-              !groupPreview.emails.length ||
-              new Set([...selected, ...groupPreview.emails]).size > 200
+              !groupEmails.some((email) => !selected.includes(email)) ||
+              new Set([...selected, ...groupEmails]).size > 200
             }
-            onClick={() => onAdd(groupPreview.emails)}
+            onClick={() => onAdd(groupEmails)}
           >
             {t("Ajouter les membres", "Add members")}
           </button>

@@ -748,21 +748,37 @@ export class DirectoryService {
       throw new BadRequestException(
         "Group is outside the configured directory base",
       );
-    const emails = await this.emailsForGroup(dn, connectionId);
+    const members = await this.resolveGroupMembers(dn, connectionId, true);
+    const emails = members.map(({ email }) => email);
     if (emails.length > 200)
       throw new BadRequestException(
         `Ce groupe contient ${emails.length} destinataires : la limite est de 200 par formulaire. Sélectionnez des sous-groupes.`,
       );
-    return { emails, count: emails.length };
+    return { emails, members, count: emails.length };
   }
 
   async emailsForGroup(distinguishedName: string, connectionId?: string) {
+    const members = await this.resolveGroupMembers(
+      distinguishedName,
+      connectionId,
+    );
+    return members.map(({ email }) => email);
+  }
+
+  private async resolveGroupMembers(
+    distinguishedName: string,
+    connectionId?: string,
+    includeIdentity = false,
+  ) {
     const connections = await this.prisma.directoryConnection.findMany({
       where: { enabled: true, ...(connectionId ? { id: connectionId } : {}) },
       include: { caCertificate: true },
       orderBy: { name: "asc" },
     });
-    const emails = new Set<string>();
+    const members = new Map<
+      string,
+      { email: string; displayName: string; username: string }
+    >();
     for (const connection of connections) {
       let client: Client | null = null;
       try {
@@ -788,14 +804,30 @@ export class DirectoryService {
             scope: "sub",
             filter: `(&${connection.userFilter}${membership}(${connection.emailAttribute}=*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))`,
             paged: { pageSize: 500 },
-            attributes: [connection.emailAttribute],
+            attributes: includeIdentity
+              ? [
+                  connection.emailAttribute,
+                  connection.usernameAttribute,
+                  "displayName",
+                ]
+              : [connection.emailAttribute],
           },
         );
         for (const entry of result.searchEntries) {
           const mail = String(entry[connection.emailAttribute] || "")
             .trim()
             .toLowerCase();
-          if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(mail)) emails.add(mail);
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(mail) || members.has(mail))
+            continue;
+          members.set(mail, {
+            email: mail,
+            username: includeIdentity
+              ? String(entry[connection.usernameAttribute] || "").trim()
+              : "",
+            displayName: includeIdentity
+              ? String(entry.displayName || "").trim()
+              : "",
+          });
         }
       } catch (error) {
         if (!connectionId && (error as { code?: number }).code === 32) continue;
@@ -807,7 +839,7 @@ export class DirectoryService {
         await client?.unbind().catch(() => undefined);
       }
     }
-    return [...emails];
+    return [...members.values()];
   }
 
   async emailsForIdentities(identities: string[]) {

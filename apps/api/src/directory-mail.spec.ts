@@ -89,6 +89,39 @@ describe("AD mail recipients", () => {
     await h.service.searchGroups("Tanger");
     expect(h.client.search.mock.calls[1][1].filter).toContain("groupType");
   });
+  it("returns directory names and user IDs for active distribution members", async () => {
+    const h = setup([
+      {
+        mail: " Alice@example.com ",
+        displayName: "Alice Example",
+        userPrincipalName: "alice@login.example.com",
+      },
+      { mail: "alice@example.com" },
+      { userPrincipalName: "no-mail@example.com" },
+    ]);
+    h.client.search.mockResolvedValueOnce({ searchEntries: [{}] });
+    expect(
+      await h.service.formGroupRecipients("dc", "CN=List,DC=example,DC=com"),
+    ).toEqual({
+      emails: ["alice@example.com"],
+      members: [
+        {
+          email: "alice@example.com",
+          displayName: "Alice Example",
+          username: "alice@login.example.com",
+        },
+      ],
+      count: 1,
+    });
+    expect(h.client.search.mock.calls[1][1].attributes).toEqual([
+      "mail",
+      "userPrincipalName",
+      "displayName",
+    ]);
+    expect(h.client.search.mock.calls[1][1].filter).toContain(
+      "(!(userAccountControl:1.2.840.113556.1.4.803:=2))",
+    );
+  });
   it("rejects group expansion outside the configured base", async () => {
     const h = setup([]);
     await expect(
