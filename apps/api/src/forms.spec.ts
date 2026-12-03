@@ -322,6 +322,30 @@ describe("form management, tracking and schedules", () => {
       service.activity(f.id, "outsider@example.test", "read"),
     ).resolves.toEqual({ recorded: true });
   });
+  it("counts campaign visitors once and attributes one response without changing overall totals", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    await service.status(f.id, f.revision, "published");
+    const first = await service.createCampaign(f.id, "Newsletter");
+    const second = await service.createCampaign(f.id, "Training");
+    expect(await service.createCampaign(f.id, "newsletter")).toEqual(first);
+    const account = "outsider@example.test";
+    await service.activity(f.id, account, "opened", first.id);
+    await service.activity(f.id, account, "opened", first.id);
+    await service.activity(f.id, account, "opened", second.id);
+    await service.activity(f.id, "person@example.test", "opened", "unknown");
+    await service.submit(f.id, account, {
+      locale: f.source,
+      answers: { q1: ["b"] },
+      campaign: second.id,
+    });
+    const results = await service.results(f.id);
+    expect(results.stats).toMatchObject({ opened: 2, completed: 1 });
+    expect(results.campaigns).toEqual([
+      { ...first, opened: 1, completed: 0 },
+      { ...second, opened: 1, completed: 1 },
+    ]);
+  });
   it("archives retain responses, restore closed and delete only their own data", async () => {
     const { service, rows } = setup();
     const f = await service.save(draft(), "admin");

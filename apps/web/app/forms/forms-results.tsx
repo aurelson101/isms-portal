@@ -8,7 +8,12 @@ import {
   questionStats,
 } from "./forms-insights";
 import { translate } from "../i18n/translate";
-import type { FormLocale, PortalForm, Results } from "./forms-client";
+import {
+  request,
+  type FormLocale,
+  type PortalForm,
+  type Results,
+} from "./forms-client";
 
 export function FormsResults({
   form,
@@ -29,6 +34,41 @@ export function FormsResults({
   const stats = results.stats;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [campaignName, setCampaignName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [campaignStatus, setCampaignStatus] = useState("");
+  const campaignLink = (id: string) =>
+    new URL(`/forms/${form.id}?campaign=${id}`, window.location.origin).href;
+  const copyCampaign = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(campaignLink(id));
+      setCampaignStatus(t("Lien de campagne copié.", "Campaign link copied."));
+    } catch {
+      setCampaignStatus(campaignLink(id));
+    }
+  };
+  const createCampaign = async () => {
+    if (creating || !campaignName.trim()) return;
+    setCreating(true);
+    try {
+      const campaign = await request<{ id: string }>(
+        `admin/forms/${form.id}/campaigns`,
+        "POST",
+        { name: campaignName },
+      );
+      setCampaignName("");
+      setCampaignStatus(campaignLink(campaign.id));
+      onRefresh?.();
+    } catch (error) {
+      setCampaignStatus(
+        error instanceof Error
+          ? error.message
+          : t("Création impossible.", "Unable to create campaign."),
+      );
+    } finally {
+      setCreating(false);
+    }
+  };
   const insights = formInsights(form, results);
   const participants = formParticipants(form, results);
   const rows = participants.filter(
@@ -39,7 +79,9 @@ export function FormsResults({
         (filter === "pending" && row.invited && !row.response) ||
         (filter === "failed" && row.delivery?.status === "failed") ||
         (filter === "opened" && Boolean(row.activity?.openedAt)) ||
-        (filter === "outside-invitations" && !row.invited)),
+        (filter === "outside-invitations" && !row.invited) ||
+        row.activity?.campaignIds?.includes(filter) ||
+        row.response?.campaignId === filter),
   );
   const responses = rows.flatMap(({ response }) =>
     response ? [response] : [],
@@ -128,6 +170,78 @@ export function FormsResults({
         )}
       </div>
       <FormFollowUp key={form.id} form={form} locale={locale} />
+      <section className="form-question">
+        <h3>{t("Campagnes de diffusion", "Distribution campaigns")}</h3>
+        <p>
+          {t(
+            "Partagez un lien par campagne. Les ouvertures comptent les comptes connectés, une fois par campagne. Une réponse est attribuée au lien utilisé pour l’envoyer.",
+            "Share one link per campaign. Openings count signed-in accounts once per campaign. A response is attributed to the link used to submit it.",
+          )}
+        </p>
+        {form.status === "published" && (
+          <div className="form-toolbar">
+            <label>
+              {t("Nom de la campagne", "Campaign name")}
+              <input
+                maxLength={100}
+                value={campaignName}
+                onChange={(event) => setCampaignName(event.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={creating || !campaignName.trim()}
+              onClick={() => void createCampaign()}
+            >
+              {t("Créer un lien de campagne", "Create campaign link")}
+            </button>
+          </div>
+        )}
+        <p role="status">
+          {campaignStatus.startsWith("https://") ||
+          campaignStatus.startsWith("http://") ? (
+            <input
+              aria-label={t("Lien de campagne", "Campaign link")}
+              readOnly
+              value={campaignStatus}
+              onFocus={(event) => event.target.select()}
+            />
+          ) : (
+            campaignStatus
+          )}
+        </p>
+        {Boolean(results.campaigns?.length) && (
+          <div className="form-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t("Campagne", "Campaign")}</th>
+                  <th>{t("Ouvertures enregistrées", "Recorded openings")}</th>
+                  <th>{t("Réponses reçues", "Responses received")}</th>
+                  <th>{t("Actions", "Actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.campaigns?.map((campaign) => (
+                  <tr key={campaign.id}>
+                    <td>{campaign.name}</td>
+                    <td>{campaign.opened}</td>
+                    <td>{campaign.completed}</td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => void copyCampaign(campaign.id)}
+                      >
+                        {t("Copier le lien", "Copy link")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
       {stats && (
         <div className="form-stat-grid">
           {[
@@ -201,6 +315,11 @@ export function FormsResults({
             onChange={(e) => setFilter(e.target.value)}
           >
             <option value="all">{t("Tous", "All")}</option>
+            {results.campaigns?.map((campaign) => (
+              <option key={campaign.id} value={campaign.id}>
+                {t("Campagne", "Campaign")} · {campaign.name}
+              </option>
+            ))}
             <option value="opened">
               {t("Ouvertures enregistrées", "Recorded openings")}
             </option>

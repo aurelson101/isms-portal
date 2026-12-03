@@ -54,6 +54,7 @@ export default function FormResponsePage({
           setError("");
           void request(`forms/${id}/activity`, "POST", {
             event: "opened",
+            campaign: new URLSearchParams(location.search).get("campaign"),
           }).catch(() => undefined);
         }
       })
@@ -130,7 +131,11 @@ export default function FormResponsePage({
             const submission = await request<Submission>(
               `forms/${id}/responses`,
               "POST",
-              { locale: data.locale, answers },
+              {
+                locale: data.locale,
+                answers,
+                campaign: new URLSearchParams(location.search).get("campaign"),
+              },
             );
             focusOnCompletion.current = true;
             setData((current) => current && { ...current, submission });

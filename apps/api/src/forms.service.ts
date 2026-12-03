@@ -33,7 +33,9 @@ type Delivery = {
   at: string;
 };
 type Store = Prisma.TransactionClient | PrismaService;
+type Campaign = { id: string; name: string };
 type Activity = {
+  campaignIds?: string[];
   email: string;
   openedAt: string;
   lastOpenedAt: string;
@@ -44,6 +46,7 @@ type FormResponse = ReturnType<typeof grade> & {
   username: string;
   locale: FormLocale;
   submittedAt: string;
+  campaignId?: string;
   receiptState?: "pending" | "sending" | "accepted" | "failed";
   receiptAttempts?: number;
   receiptNextAt?: string;
@@ -333,20 +336,61 @@ export class FormsService {
     }
     return this.results(id);
   }
+  async createCampaign(id: string, rawName: unknown) {
+    const name = typeof rawName === "string" ? rawName.trim() : "";
+    if (!name || name.length > 100 || /[\u0000-\u001f\u007f]/u.test(name))
+      throw new BadRequestException("Invalid campaign name");
+    const form = await this.read(id);
+    return this.locked(form.id, async (db) => {
+      const current = await this.read(form.id, db);
+      if (current.status !== "published" || expired(current))
+        throw new ConflictException("Form is closed");
+      const keyPrefix = `forms.campaign.${form.id}.`;
+      const rows = await db.applicationSetting.findMany({
+        where: { key: { startsWith: keyPrefix } },
+        take: 50,
+      });
+      const existing = rows
+        .map((row) => row.value as unknown as Campaign)
+        .find((campaign) => campaign.name.toLowerCase() === name.toLowerCase());
+      if (existing) return existing;
+      if (rows.length >= 50)
+        throw new ConflictException("Campaign limit reached");
+      const campaign = { id: randomUUID(), name };
+      await this.put(db, keyPrefix + campaign.id, campaign);
+      return campaign;
+    });
+  }
+  private async campaignId(db: Store, id: string, value: unknown) {
+    if (
+      typeof value !== "string" ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(value)
+    )
+      return undefined;
+    const row = await db.applicationSetting.findUnique({
+      where: { key: `forms.campaign.${id}.${value}` },
+    });
+    return row ? value : undefined;
+  }
   async results(id: string) {
     const f = await this.read(id);
-    const [responseRows, deliveryRows, activityRows] = await Promise.all([
-      this.prisma.applicationSetting.findMany({
-        where: { key: { startsWith: `forms.response.${id}.` } },
-      }),
-      this.prisma.applicationSetting.findMany({
-        where: { key: { startsWith: `forms.delivery.${id}.` } },
-        take: 200,
-      }),
-      this.prisma.applicationSetting.findMany({
-        where: { key: { startsWith: `forms.activity.${id}.` } },
-      }),
-    ]);
+    id = f.id;
+    const [responseRows, deliveryRows, activityRows, campaignRows] =
+      await Promise.all([
+        this.prisma.applicationSetting.findMany({
+          where: { key: { startsWith: `forms.response.${id}.` } },
+        }),
+        this.prisma.applicationSetting.findMany({
+          where: { key: { startsWith: `forms.delivery.${id}.` } },
+          take: 200,
+        }),
+        this.prisma.applicationSetting.findMany({
+          where: { key: { startsWith: `forms.activity.${id}.` } },
+        }),
+        this.prisma.applicationSetting.findMany({
+          where: { key: { startsWith: `forms.campaign.${id}.` } },
+        }),
+      ]);
     const responses = responseRows.map(
       (r) => r.value as unknown as FormResponse,
     );
@@ -369,6 +413,18 @@ export class FormsService {
       responses,
       deliveries,
       activity,
+      campaigns: campaignRows
+        .map((row) => {
+          const campaign = row.value as unknown as Campaign;
+          return {
+            ...campaign,
+            opened: activity.filter((a) => a.campaignIds?.includes(campaign.id))
+              .length,
+            completed: responses.filter((r) => r.campaignId === campaign.id)
+              .length,
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
       stats: {
         recipients: f.recipients.length,
         sent: deliveries.filter((d) => d.status === "accepted").length,
@@ -435,11 +491,16 @@ export class FormsService {
           where: {
             OR: [
               { key: prefix + id },
-              ...["response", "delivery", "activity", "draft", "reminder"].map(
-                (kind) => ({
-                  key: { startsWith: `forms.${kind}.${id}.` },
-                }),
-              ),
+              ...[
+                "response",
+                "delivery",
+                "activity",
+                "draft",
+                "reminder",
+                "campaign",
+              ].map((kind) => ({
+                key: { startsWith: `forms.${kind}.${id}.` },
+              })),
             ],
           },
         });
@@ -593,7 +654,12 @@ export class FormsService {
       });
     }
   }
-  async activity(id: string, username: string, event: unknown) {
+  async activity(
+    id: string,
+    username: string,
+    event: unknown,
+    campaign: unknown = undefined,
+  ) {
     if (!["opened", "started", "read"].includes(String(event)))
       throw new BadRequestException("Invalid activity");
     const f = await this.read(id);
@@ -605,7 +671,17 @@ export class FormsService {
       const row = await db.applicationSetting.findUnique({ where: { key } });
       const previous = row?.value as unknown as Activity | undefined;
       const now = new Date().toISOString();
+      const campaignId =
+        event === "opened"
+          ? await this.campaignId(db, f.id, campaign)
+          : undefined;
+      const campaignIds = previous?.campaignIds ?? [];
       const next: Activity = {
+        ...(campaignId && !campaignIds.includes(campaignId)
+          ? { campaignIds: [...campaignIds, campaignId] }
+          : previous?.campaignIds
+            ? { campaignIds }
+            : {}),
         email: username.trim().toLowerCase(),
         openedAt: previous?.openedAt ?? now,
         lastOpenedAt: now,
@@ -742,7 +818,9 @@ export class FormsService {
       if (await db.applicationSetting.findUnique({ where: { key } }))
         throw new ConflictException("Response already submitted");
       const c = selected === f.source ? f.content : f.translations[selected]!;
+      const campaignId = await this.campaignId(db, id, body.campaign);
       const submission = {
+        ...(campaignId ? { campaignId } : {}),
         username: username.trim().toLowerCase(),
         locale: selected,
         submittedAt: new Date().toISOString(),

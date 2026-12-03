@@ -51,6 +51,7 @@ export type QuestionnaireHistoryItem = {
   submittedAt: string;
 };
 export type Submission = {
+  campaignId?: string;
   receiptState?: "pending" | "sending" | "accepted" | "failed";
   username: string;
   locale: FormLocale;
@@ -67,6 +68,7 @@ export type Submission = {
   }[];
 };
 export type Results = {
+  campaigns?: { id: string; name: string; opened: number; completed: number }[];
   responses: Submission[];
   deliveries: {
     email: string;
@@ -74,6 +76,7 @@ export type Results = {
     at: string;
   }[];
   activity?: {
+    campaignIds?: string[];
     email: string;
     openedAt: string;
     lastOpenedAt: string;

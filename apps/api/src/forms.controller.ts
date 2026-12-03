@@ -36,7 +36,11 @@ class RevisionDto {
 class LinkDto extends RevisionDto {
   @Allow() slug?: unknown;
 }
+class CampaignDto {
+  @Allow() name?: unknown;
+}
 class SubmissionDto {
+  @Allow() campaign?: unknown;
   @Allow() locale?: unknown;
   @Allow() answers?: unknown;
 }
@@ -45,6 +49,7 @@ class ScheduleDto extends RevisionDto {
   @Allow() timezone?: unknown;
 }
 class ActivityDto {
+  @Allow() campaign?: unknown;
   @Allow() event?: unknown;
 }
 class PreviewDto {
@@ -161,6 +166,21 @@ export class FormsAdminController {
   @Get(":id/comparison") comparison(@Param("id") id: string) {
     return this.forms.comparison(id);
   }
+  @Post(":id/campaigns")
+  async createCampaign(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: CampaignDto,
+  ) {
+    const campaign = await this.forms.createCampaign(id, body.name);
+    await this.audit.record(
+      req,
+      "form.campaign.create",
+      `form:${id}`,
+      "success",
+    );
+    return campaign;
+  }
   @Get(":id/results") results(@Param("id") id: string) {
     return this.forms.results(id);
   }
@@ -264,6 +284,11 @@ export class FormsParticipantController {
     @Param("id") id: string,
     @Body() body: ActivityDto,
   ) {
-    return this.forms.activity(id, req.identity.username, body.event);
+    return this.forms.activity(
+      id,
+      req.identity.username,
+      body.event,
+      body.campaign,
+    );
   }
 }
