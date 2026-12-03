@@ -1,24 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useInterfaceLocale } from "../../i18n/use-locale";
 import { translate } from "../../i18n/translate";
 import {
   request,
+  type QuestionnaireHistoryItem,
   type Content,
   type Submission,
 } from "../../forms/forms-client";
 import { Questionnaire } from "../../forms/questionnaire";
 import "../../forms/forms.css";
 
-type HistoryItem = { id: string; title: string; submittedAt: string };
 type Answer = { content: Content; submission: Submission };
 
 export default function QuestionnaireHistoryPage() {
+  return (
+    <Suspense>
+      <QuestionnaireHistory />
+    </Suspense>
+  );
+}
+
+function QuestionnaireHistory() {
   const [locale] = useInterfaceLocale();
   const t = (fr: string, en: string) => translate(locale, fr, en);
-  const [items, setItems] = useState<HistoryItem[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [items, setItems] = useState<QuestionnaireHistoryItem[] | null>(null);
+  const selected = useSearchParams().get("id");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState("");
 
@@ -30,9 +39,11 @@ export default function QuestionnaireHistoryPage() {
         ).then((value) => {
           if (active) setAnswer(value);
         })
-      : request<HistoryItem[]>("forms/history/me").then((value) => {
-          if (active) setItems(value);
-        });
+      : request<QuestionnaireHistoryItem[]>("forms/history/me").then(
+          (value) => {
+            if (active) setItems(value);
+          },
+        );
     void task.catch((e: Error) => {
       if (active) setError(e.message);
     });
@@ -44,7 +55,10 @@ export default function QuestionnaireHistoryPage() {
   function select(id: string | null) {
     setError("");
     setAnswer(null);
-    setSelected(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("id", id);
+    else url.searchParams.delete("id");
+    window.history.replaceState(null, "", url);
   }
 
   return (

@@ -45,6 +45,11 @@ export type PortalForm = {
   scheduleTimezone?: string;
   scheduleState?: "pending" | "sending" | "completed" | "failed" | "cancelled";
 };
+export type QuestionnaireHistoryItem = {
+  id: string;
+  title: string;
+  submittedAt: string;
+};
 export type Submission = {
   receiptState?: "pending" | "sending" | "accepted" | "failed";
   username: string;

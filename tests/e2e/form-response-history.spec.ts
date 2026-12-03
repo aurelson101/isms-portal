@@ -39,6 +39,25 @@ test("a participant can return home and reopen their submitted answers", async (
   await page.route("**/api/**", (route) => {
     const { pathname } = new URL(route.request().url());
     const responses: Record<string, unknown> = {
+      "/api/me": {
+        username: "reader",
+        displayName: "Reader",
+        isAdmin: false,
+        isModerator: false,
+        authentication: {
+          ssoConnected: false,
+          diagnostics: {
+            groupCount: 0,
+            mappedSpaceCount: 0,
+            matchedGroups: [],
+          },
+        },
+        groups: [],
+        spaces: [],
+        locale: "en",
+      },
+      "/api/documents": { items: [], page: 1, total: 0, totalPages: 1 },
+
       "/api/forms/survey": {
         id: "survey",
         status: "published",
@@ -57,7 +76,9 @@ test("a participant can return home and reopen their submitted answers", async (
       ],
       "/api/forms/history/me/survey": { content, submission },
     };
-    return route.fulfill({ json: responses[pathname] ?? {} });
+    return route.fulfill({
+      json: responses[pathname] ?? (pathname === "/api/branding" ? {} : []),
+    });
   });
   await page.goto("/forms/survey");
   await page
@@ -89,4 +110,19 @@ test("a participant can return home and reopen their submitted answers", async (
   await expect(
     page.getByRole("button", { name: "Submit my answers" }),
   ).toHaveCount(0);
+
+  await page.goto("/");
+  await page.locator(".account-button").click();
+  await page.getByRole("button", { name: "My workspace", exact: true }).click();
+  const workspace = page.locator(".personal-tools-modal");
+  await workspace
+    .getByRole("button", { name: "Questionnaires", exact: true })
+    .click();
+  const savedAnswer = workspace.getByRole("link", { name: "Workplace survey" });
+  await expect(savedAnswer).toHaveAttribute(
+    "href",
+    "/profile/questionnaires?id=survey",
+  );
+  await savedAnswer.click();
+  await expect(page.getByText("My saved feedback")).toBeVisible();
 });

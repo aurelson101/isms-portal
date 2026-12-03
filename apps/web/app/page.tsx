@@ -31,6 +31,7 @@ import {
 
 import { localizedPair, translate } from "./i18n/translate";
 import { DocumentGedPanel } from "./document-ged-panel";
+import { PersonalQuestionnaires } from "./forms/personal-questionnaires";
 
 import {
   useCallback,
@@ -877,6 +878,7 @@ export function Portal({
     | "reports"
     | "notifications"
     | "preferences"
+    | "questionnaires"
   >("recent");
   const [readingList, setReadingList] = useState<ReadingListEntry[]>([]);
   const [activities, setActivities] = useState<UserActivity[]>([]);
@@ -3188,6 +3190,16 @@ export function Portal({
                       icon: "audit",
                     },
                     {
+                      key: "questionnaires",
+                      label: translate(
+                        locale,
+                        "Questionnaires",
+                        "Questionnaires",
+                      ),
+                      count: null,
+                      icon: "documents",
+                    },
+                    {
                       key: "preferences",
                       label: translate(locale, "Affichage", "Display"),
                       count: null,
@@ -3212,6 +3224,9 @@ export function Portal({
               </nav>
               {personalSection !== "preferences" && (
                 <div className="personal-tools-grid">
+                  {personalSection === "questionnaires" && (
+                    <PersonalQuestionnaires locale={locale} />
+                  )}
                   {personalSection === "reading" && (
                     <section>
                       <h3>
@@ -3726,13 +3741,6 @@ export function Portal({
               )}
             </div>
             <footer className="personal-tools-footer">
-              <a href="/profile/questionnaires">
-                {translate(
-                  locale,
-                  "Mes réponses aux questionnaires",
-                  "My questionnaire answers",
-                )}
-              </a>
               <button type="button" onClick={() => setToolsOpen(false)}>
                 {translate(locale, "Fermer mon espace", "Close my workspace")}
               </button>
