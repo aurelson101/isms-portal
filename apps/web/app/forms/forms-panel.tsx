@@ -15,6 +15,10 @@ import {
 } from "./forms-client";
 import { readFormLocation } from "./forms-navigation";
 import { useFormNavigation } from "./use-form-navigation";
+import { RecipientSearch } from "./recipient-search";
+import { matchesSearch } from "./forms-insights";
+import { FormsHelp } from "./forms-help";
+import { choicePreset } from "./question-editor";
 import { copyQuestion, moveQuestion } from "./question-editor";
 import { Questionnaire } from "./questionnaire";
 import { FormDelivery, FormsEmailPreview } from "./forms-delivery";
@@ -28,11 +32,6 @@ type Summary = {
   questionCount?: number;
   recipientCount?: number;
   languages?: FormLocale[];
-};
-type DirectoryUser = {
-  username: string;
-  displayName: string;
-  email: string | null;
 };
 const empty = (): PortalForm => ({
   id: "",
@@ -93,8 +92,6 @@ export function FormsPanel({
   const [preview, setPreview] = useState(false);
   const [previewDevice, setPreviewDevice] = useState("desktop");
   const [results, setResults] = useState<Results | null>(null);
-  const [query, setQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<DirectoryUser[]>([]);
   const [emails, setEmails] = useState("");
   const [filter, setFilter] = useState("active");
   const [listSearch, setListSearch] = useState("");
@@ -342,25 +339,42 @@ export function FormsPanel({
       });
   };
   const recipient = (values: string[]) => {
-    if (form)
-      changed({
-        ...form,
-        recipients: [
-          ...new Set([
-            ...form.recipients,
-            ...values
-              .map((email) => email.trim().toLowerCase())
-              .filter(Boolean),
-          ]),
-        ],
-      });
+    if (!form) return;
+    const next = [
+      ...new Set([
+        ...form.recipients,
+        ...values.map((email) => email.trim().toLowerCase()).filter(Boolean),
+      ]),
+    ];
+    if (
+      next.length > 200 ||
+      next.some(
+        (email) =>
+          email.length > 254 ||
+          !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/u.test(email),
+      )
+    ) {
+      setError(
+        t(
+          "Saisissez des adresses valides, dans la limite de 200 destinataires.",
+          "Enter valid email addresses, with a maximum of 200 recipients.",
+        ),
+      );
+      return false;
+    }
+    setError("");
+    changed({ ...form, recipients: next });
+    return true;
   };
   const visibleList = list.filter(
     (item) =>
       (filter === "archived"
         ? item.status === "archived"
         : item.status !== "archived") &&
-      item.title.toLowerCase().includes(listSearch.toLowerCase()),
+      matchesSearch(
+        `${item.title} ${item.status} ${(item.languages ?? []).join(" ")} ${item.status === "draft" ? t("Brouillon", "Draft") : item.status === "published" ? t("Publié", "Published") : item.status === "archived" ? t("Archivé", "Archived") : t("Clôturé", "Closed")}`,
+        listSearch,
+      ),
   );
   const draft = form?.status === "draft";
   const sourceEditing = true;
@@ -413,6 +427,7 @@ export function FormsPanel({
               Example — Classification in English (10 questions)
             </button>
           </div>
+          <FormsHelp locale={locale} />
           <div
             className={`forms-columns${form ? " forms-editing" : " forms-overview"}`}
           >
@@ -437,6 +452,10 @@ export function FormsPanel({
                 <input
                   type="search"
                   value={listSearch}
+                  placeholder={t(
+                    "Titre, état ou langue",
+                    "Title, status or language",
+                  )}
                   onChange={(e) => setListSearch(e.target.value)}
                 />
               </label>
@@ -802,6 +821,73 @@ export function FormsPanel({
                                   "Select the correct answer(s). For an unscored survey, set 0 points.",
                                 )}
                               </p>
+                              <label>
+                                {t("Préremplir les choix", "Choice presets")}
+                                <select
+                                  aria-label={t(
+                                    "Préremplir les choix",
+                                    "Choice presets",
+                                  )}
+                                  value=""
+                                  disabled={!sourceEditing}
+                                  onChange={(e) => {
+                                    if (!e.target.value) return;
+                                    if (
+                                      q.options.some((option) =>
+                                        option.text.trim(),
+                                      ) &&
+                                      !window.confirm(
+                                        t(
+                                          "Remplacer les choix et remettre la notation à zéro ?",
+                                          "Replace choices and reset scoring?",
+                                        ),
+                                      )
+                                    )
+                                      return;
+                                    const labels =
+                                      e.target.value === "yes-no"
+                                        ? [t("Oui", "Yes"), t("Non", "No")]
+                                        : e.target.value === "true-false"
+                                          ? [
+                                              t("Vrai", "True"),
+                                              t("Faux", "False"),
+                                            ]
+                                          : [
+                                              t(
+                                                "Très insatisfait",
+                                                "Very dissatisfied",
+                                              ),
+                                              t("Insatisfait", "Dissatisfied"),
+                                              t("Neutre", "Neutral"),
+                                              t("Satisfait", "Satisfied"),
+                                              t(
+                                                "Très satisfait",
+                                                "Very satisfied",
+                                              ),
+                                            ];
+                                    updateQuestion(index, choicePreset(labels));
+                                  }}
+                                >
+                                  <option value="">
+                                    {t(
+                                      "Choisir un modèle de réponses",
+                                      "Choose an answer preset",
+                                    )}
+                                  </option>
+                                  <option value="yes-no">
+                                    {t("Oui / Non", "Yes / No")}
+                                  </option>
+                                  <option value="true-false">
+                                    {t("Vrai / Faux", "True / False")}
+                                  </option>
+                                  <option value="satisfaction">
+                                    {t(
+                                      "Satisfaction — 5 niveaux",
+                                      "Satisfaction — 5 levels",
+                                    )}
+                                  </option>
+                                </select>
+                              </label>
                               {q.options.map((o) => (
                                 <div className="form-option-editor" key={o.id}>
                                   <input
@@ -936,54 +1022,20 @@ export function FormsPanel({
                       {form.recipients.length}
                       /200)
                     </legend>
-                    <div className="form-toolbar">
-                      <label>
-                        {t("Rechercher dans l’annuaire", "Search directory")}
-                        <input
-                          maxLength={120}
-                          value={query}
-                          onChange={(e) => setQuery(e.target.value)}
-                        />
-                      </label>
-                      <button
-                        disabled={query.trim().length < 2}
-                        onClick={() =>
-                          void run(async () =>
-                            setSuggestions(
-                              await request<DirectoryUser[]>(
-                                `admin/forms/recipients?q=${encodeURIComponent(query)}`,
-                              ),
-                            ),
-                          )
-                        }
-                      >
-                        {t("Rechercher", "Search")}
-                      </button>
-                    </div>
-                    {suggestions
-                      .filter((user) => user.email)
-                      .map((user) => (
-                        <label className="form-choice" key={user.username}>
-                          <input
-                            type="checkbox"
-                            checked={form.recipients.includes(
-                              user.email!.toLowerCase(),
-                            )}
-                            onChange={(e) =>
-                              e.target.checked
-                                ? recipient([user.email!])
-                                : changed({
-                                    ...form,
-                                    recipients: form.recipients.filter(
-                                      (email) =>
-                                        email !== user.email!.toLowerCase(),
-                                    ),
-                                  })
-                            }
-                          />
-                          {user.displayName} — {user.email}
-                        </label>
-                      ))}
+                    <RecipientSearch
+                      key={form.id || "new"}
+                      locale={locale}
+                      selected={form.recipients}
+                      onAdd={recipient}
+                      onRemove={(email) =>
+                        changed({
+                          ...form,
+                          recipients: form.recipients.filter(
+                            (item) => item !== email,
+                          ),
+                        })
+                      }
+                    />
                     <label>
                       {t(
                         "Ou ajouter un ou plusieurs e-mails (séparés par ; ou une nouvelle ligne)",
@@ -996,8 +1048,7 @@ export function FormsPanel({
                     </label>
                     <button
                       onClick={() => {
-                        recipient(emails.split(/[;,\s]+/u));
-                        setEmails("");
+                        if (recipient(emails.split(/[;,\s]+/u))) setEmails("");
                       }}
                     >
                       {t("Ajouter les destinataires", "Add recipients")}
@@ -1031,7 +1082,21 @@ export function FormsPanel({
                   </fieldset>
                 </div>
                 {view === "results" && results && (
-                  <FormsResults form={form} results={results} locale={locale} />
+                  <FormsResults
+                    form={form}
+                    results={results}
+                    locale={locale}
+                    busy={busy}
+                    onRefresh={() =>
+                      void run(async () =>
+                        setResults(
+                          await request<Results>(
+                            `admin/forms/${form.id}/results`,
+                          ),
+                        ),
+                      )
+                    }
+                  />
                 )}
                 <div hidden={view !== "edit"}>
                   <div className="form-toolbar">

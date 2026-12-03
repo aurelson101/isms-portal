@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { formInsights, matchesSearch, questionStats } from "./forms-insights";
 import { translate } from "../i18n/translate";
 import type { FormLocale, PortalForm, Results } from "./forms-client";
 
@@ -6,19 +8,55 @@ export function FormsResults({
   form,
   results,
   locale,
+  onRefresh,
+  busy,
 }: {
   form: PortalForm;
   results: Results;
   locale: FormLocale;
+  onRefresh?: () => void;
+  busy?: boolean;
 }) {
   const t = (fr: string, en: string) => translate(locale, fr, en);
   const date = (value?: string) =>
     value ? new Date(value).toLocaleString(locale) : "—";
   const stats = results.stats;
-  const exportCsv = () => {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const insights = formInsights(form, results);
+  const response = (email: string) =>
+    results.responses.find(
+      (row) => row.username.toLowerCase() === email.toLowerCase(),
+    );
+  const delivery = (email: string) =>
+    results.deliveries.find(
+      (row) => row.email.toLowerCase() === email.toLowerCase(),
+    );
+  const recipients = form.recipients.filter(
+    (email) =>
+      matchesSearch(email, query) &&
+      (filter === "all" ||
+        (filter === "completed"
+          ? Boolean(response(email))
+          : filter === "pending"
+            ? !response(email)
+            : delivery(email)?.status === "failed")),
+  );
+  const responses = results.responses.filter((row) =>
+    recipients.includes(row.username.toLowerCase()),
+  );
+  const answerText = (questionId: string, answer: string | string[]) =>
+    Array.isArray(answer)
+      ? (form.content.questions
+          .find((item) => item.id === questionId)
+          ?.options.filter((option) => answer.includes(option.id))
+          .map((option) => option.text)
+          .join(" ; ") ?? "")
+      : answer;
+  const exportCsv = (detailed = false) => {
     const cell = (value: string | number) =>
       `"${String(value)
-        .replace(/^[=+@-]/u, "'$&")
+        .replace(/^\s*[=+@-]/u, "'$&")
         .replace(/"/gu, '""')}"`;
     const rows = [
       [
@@ -30,7 +68,7 @@ export function FormsResults({
         "Score",
         "Maximum",
       ],
-      ...form.recipients.map((email) => {
+      ...recipients.map((email) => {
         const a = results.activity?.find((row) => row.email === email);
         const r = results.responses.find((row) => row.username === email);
         return [
@@ -44,15 +82,35 @@ export function FormsResults({
         ];
       }),
     ];
+    const exported = detailed
+      ? [
+          ["Email", "Submitted", "Question", "Answer", "Earned", "Maximum"],
+          ...responses.flatMap((r) =>
+            r.results.map((item) => [
+              r.username,
+              r.submittedAt,
+              form.content.questions.find((q) => q.id === item.questionId)
+                ?.text ?? item.questionId,
+              answerText(item.questionId, item.answer),
+              item.earned,
+              form.content.questions.find((q) => q.id === item.questionId)
+                ?.points ?? "",
+            ]),
+          ),
+        ]
+      : rows;
     const href = URL.createObjectURL(
       new Blob(
-        ["\ufeff" + rows.map((row) => row.map(cell).join(";")).join("\r\n")],
+        [
+          "\ufeff" +
+            exported.map((row) => row.map(cell).join(";")).join("\r\n"),
+        ],
         { type: "text/csv;charset=utf-8" },
       ),
     );
     const link = document.createElement("a");
     link.href = href;
-    link.download = `${form.slug || form.id}-results.csv`;
+    link.download = `${form.slug || form.id}-${detailed ? "answers" : "results"}.csv`;
     link.click();
     URL.revokeObjectURL(href);
   };
@@ -60,9 +118,17 @@ export function FormsResults({
     <section className="forms-results">
       <div className="form-toolbar">
         <h2>{t("Résultats et envois", "Results and sending")}</h2>
-        <button onClick={exportCsv}>
+        <button onClick={() => exportCsv()}>
           {t("Exporter les statistiques", "Export statistics")}
         </button>
+        <button onClick={() => exportCsv(true)} disabled={!responses.length}>
+          {t("Exporter les réponses détaillées", "Export detailed answers")}
+        </button>
+        {onRefresh && (
+          <button onClick={onRefresh} disabled={busy}>
+            {t("Actualiser", "Refresh")}
+          </button>
+        )}
       </div>
       {stats && (
         <div className="form-stat-grid">
@@ -71,6 +137,9 @@ export function FormsResults({
               t("Invitations envoyées", "Invitations sent"),
               `${stats.sent}/${stats.recipients}`,
             ],
+            [t("Sans réponse", "Awaiting response"), insights.pending],
+            [t("En cours", "In progress"), insights.inProgress],
+            [t("Échecs d’envoi", "Sending failures"), insights.failed],
             [t("Formulaires ouverts", "Forms opened"), stats.opened],
             [t("Lectures confirmées", "Confirmed reads"), stats.read],
             [
@@ -101,6 +170,63 @@ export function FormsResults({
           "An opening records the form loading for a signed-in recipient. Reading is voluntarily confirmed; it does not prove complete reading or opening the email.",
         )}
       </p>
+      {results.responses.some((r) => r.maximum > 0) && (
+        <section className="form-question">
+          <h3>{t("Répartition des scores", "Score distribution")}</h3>
+          {insights.scores.map((bin) => (
+            <div className="form-distribution" key={bin.label}>
+              <span>{bin.label}</span>
+              <meter
+                min={0}
+                max={Math.max(
+                  results.responses.filter((r) => r.maximum > 0).length,
+                  1,
+                )}
+                value={bin.count}
+              />
+              <strong>{bin.count}</strong>
+            </div>
+          ))}
+        </section>
+      )}
+      <div className="form-toolbar forms-search-toolbar">
+        <label>
+          {t("Rechercher un destinataire", "Search recipients")}
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <label>
+          {t("Suivi des réponses", "Response tracking")}
+          <select
+            aria-label={t("Suivi des réponses", "Response tracking")}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">{t("Tous", "All")}</option>
+            <option value="pending">
+              {t("Sans réponse", "Awaiting response")}
+            </option>
+            <option value="completed">
+              {t("Réponses reçues", "Responses received")}
+            </option>
+            <option value="failed">
+              {t("Échecs d’envoi", "Sending failures")}
+            </option>
+          </select>
+        </label>
+        <span role="status">
+          {recipients.length} / {form.recipients.length}
+        </span>
+      </div>
+      <p>
+        {t(
+          "Les exports suivent les filtres. Les indicateurs et graphiques portent sur tout le formulaire.",
+          "Exports follow the filters. Indicators and charts cover the entire form.",
+        )}
+      </p>
       <div className="form-table">
         <table>
           <thead>
@@ -118,7 +244,17 @@ export function FormsResults({
             </tr>
           </thead>
           <tbody>
-            {form.recipients.map((email) => {
+            {!recipients.length && (
+              <tr>
+                <td colSpan={6}>
+                  {t(
+                    "Aucun résultat avec ces filtres.",
+                    "No results with these filters.",
+                  )}
+                </td>
+              </tr>
+            )}
+            {recipients.map((email) => {
               const d = results.deliveries.find((row) => row.email === email);
               const r = results.responses.find((row) => row.username === email);
               const a = results.activity?.find((row) => row.email === email);
@@ -153,26 +289,35 @@ export function FormsResults({
           </tbody>
         </table>
       </div>
-      {stats?.questions.map((q, index) => (
-        <section className="form-question" key={q.id}>
-          <h3>
-            {index + 1}. {q.text}
-          </h3>
-          <p>
-            {q.answers} {t("réponses", "responses")} · {q.correct}{" "}
-            {t("bonnes réponses", "correct answers")}
-          </p>
-          {q.options.map((o) => (
-            <label className="form-distribution" key={o.id}>
-              <span>{o.text}</span>
-              <meter min={0} max={Math.max(q.answers, 1)} value={o.count} />
-              <strong>{o.count}</strong>
-            </label>
-          ))}
-        </section>
-      ))}
+      {form.content.questions.map((question, index) => {
+        const q = { ...question, ...questionStats(question, results) };
+        return (
+          <section className="form-question" key={q.id}>
+            <h3>
+              {index + 1}. {q.text}
+            </h3>
+            <p>
+              {q.answers} {t("réponses", "responses")} ·{" "}
+              {q.points > 0 ? `${q.correct} / ${q.answers} ` : ""}
+              {q.points > 0
+                ? t("bonnes réponses", "correct answers")
+                : t("Sans notation", "Unscored")}
+            </p>
+            {q.options.map((o) => (
+              <label className="form-distribution" key={o.id}>
+                <span>{o.text}</span>
+                <meter min={0} max={Math.max(q.answers, 1)} value={o.count} />
+                <strong>
+                  {o.count} (
+                  {q.answers ? Math.round((100 * o.count) / q.answers) : 0}%)
+                </strong>
+              </label>
+            ))}
+          </section>
+        );
+      })}
       <h3>{t("Détail des réponses", "Response details")}</h3>
-      {results.responses.map((r) => (
+      {responses.map((r) => (
         <details className="form-response-detail" key={r.username}>
           <summary>
             {r.username} — {r.score}/{r.maximum} — {date(r.submittedAt)}
@@ -185,13 +330,8 @@ export function FormsResults({
               <p key={result.questionId}>
                 <strong>{q?.text}</strong>
                 <br />
-                {Array.isArray(result.answer)
-                  ? q?.options
-                      .filter((o) => result.answer.includes(o.id))
-                      .map((o) => o.text)
-                      .join(" ; ")
-                  : result.answer}{" "}
-                — {result.earned} {t("point(s)", "point(s)")}
+                {answerText(result.questionId, result.answer)} — {result.earned}{" "}
+                {t("point(s)", "point(s)")}
               </p>
             );
           })}

@@ -6,9 +6,11 @@ import { useMemo, useState } from "react";
 import { filterHelpTopics, normalizeHelpText } from "./help-search";
 import { Icon } from "../icons";
 import type { Locale } from "../i18n/locale";
+import { formsHelpTitle, formsHelpSteps } from "../forms/forms-help";
 import { documentManagementHelp } from "../document-management-help";
 
 type HelpTarget =
+  | "forms"
   | "dashboard"
   | "documents"
   | "groups"
@@ -66,6 +68,7 @@ const languageHelp: Record<
   ],
 };
 const topics: Array<{ target: HelpTarget; title: Text; paragraphs: Text[] }> = [
+  { target: "forms", title: formsHelpTitle, paragraphs: formsHelpSteps },
   {
     target: "languages",
     title: languageHelp.title,
@@ -548,6 +551,7 @@ const topics: Array<{ target: HelpTarget; title: Text; paragraphs: Text[] }> = [
 ];
 
 const configuration: Record<HelpTarget, { steps: Text[]; check: Text }> = {
+  forms: { steps: formsHelpSteps.slice(0, 4), check: formsHelpSteps[5] },
   sensitive: {
     steps: [
       [
@@ -1046,6 +1050,7 @@ const topicGroups: Array<{ title: Text; targets: HelpTarget[] }> = [
     title: ["Documents et accès", "Documents and access"],
     targets: [
       "dashboard",
+      "forms",
       "documents",
       "spaces",
       "groups",
@@ -1094,6 +1099,12 @@ const technicalExamples: Record<
     source?: { label: Text; url: string };
   }
 > = {
+  forms: {
+    steps: formsHelpSteps.slice(3, 5),
+    values:
+      "Language: FR / EN / ES / SK | Recipients: 1–200 | Questions: 1–50 | Choices: 2–10",
+    warning: formsHelpSteps[5],
+  },
   sensitive: {
     steps: [
       [

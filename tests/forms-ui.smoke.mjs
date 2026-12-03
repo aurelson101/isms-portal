@@ -82,6 +82,25 @@ await page.route("**/api/**", async (route) => {
         diagnostics: {},
       },
     };
+  else if (path === "/api/admin/forms/recipients")
+    value = [
+      {
+        username: "person",
+        displayName: "Élodie Test",
+        email: "person@example.test",
+      },
+      {
+        username: "duplicate",
+        displayName: "Élodie Test",
+        email: "PERSON@example.test",
+      },
+      {
+        username: "other",
+        displayName: "Autre Test",
+        email: "other@example.test",
+      },
+      { username: "noemail", displayName: "No email", email: null },
+    ];
   else if (path === "/api/branding")
     value = { title: "ISMS Portal", logoDataUrl: null };
   else if (path === "/api/documents") value = [];
@@ -239,6 +258,29 @@ try {
       name: "Exemple — Classification en français (10 questions)",
     })
     .click();
+  await page
+    .getByLabel("Rechercher dans l’annuaire", { exact: true })
+    .fill("  Test  ");
+  await page
+    .getByLabel("Rechercher dans l’annuaire", { exact: true })
+    .press("Enter");
+  await page.locator(".forms-recipient-results .form-choice").first().waitFor();
+  assert.equal(
+    await page.locator(".forms-recipient-results .form-choice").count(),
+    2,
+  );
+  await page
+    .getByRole("button", { name: "Ajouter les résultats", exact: true })
+    .click();
+  assert.equal(
+    await page.locator(".forms-recipient-results input:checked").count(),
+    2,
+  );
+  await page
+    .locator(".forms-recipient-results .form-choice")
+    .filter({ hasText: "other@example.test" })
+    .locator("input")
+    .uncheck();
   const questionCards = page.locator(".forms-question-editor .form-question");
   await page
     .getByRole("button", { name: "Descendre la question 1", exact: true })
@@ -279,6 +321,29 @@ try {
       .getByLabel("Obligatoire", { exact: true })
       .isChecked(),
     true,
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await questionCards
+    .nth(1)
+    .getByLabel("Préremplir les choix", { exact: true })
+    .selectOption("satisfaction");
+  assert.equal(
+    await questionCards.nth(1).locator(".form-option-editor").count(),
+    5,
+  );
+  assert.equal(
+    await questionCards
+      .nth(1)
+      .getByLabel("Points", { exact: true })
+      .inputValue(),
+    "0",
+  );
+  assert.equal(
+    await questionCards
+      .nth(1)
+      .locator(".form-option-editor input:checked")
+      .count(),
+    0,
   );
   await page
     .getByRole("button", { name: "Supprimer la question 2", exact: true })
@@ -372,6 +437,7 @@ try {
     .waitFor();
   assert.equal(createCalls, 2);
   assert.equal(form.content.title.endsWith(" (copie)"), true);
+  assert.ok(form.content.title.startsWith("Exemple —"));
   assert.deepEqual(form.recipients, []);
   await page
     .getByRole("button", { name: "Mes formulaires", exact: false })
@@ -529,6 +595,37 @@ try {
     .getByRole("heading", { name: "Résultats et envois", exact: true })
     .waitFor();
   await page.getByText("Lectures confirmées", { exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "Répartition des scores", exact: true })
+    .waitFor();
+  await page
+    .getByLabel("Suivi des réponses", { exact: true })
+    .selectOption("pending");
+  await page
+    .getByText("Aucun résultat avec ces filtres.", { exact: true })
+    .waitFor();
+  await page
+    .getByLabel("Suivi des réponses", { exact: true })
+    .selectOption("all");
+  await page
+    .getByLabel("Rechercher un destinataire", { exact: true })
+    .fill("missing");
+  await page
+    .getByText("Aucun résultat avec ces filtres.", { exact: true })
+    .waitFor();
+  await page.getByLabel("Rechercher un destinataire", { exact: true }).fill("");
+  const downloadPromise = page.waitForEvent("download");
+  await page
+    .getByRole("button", {
+      name: "Exporter les réponses détaillées",
+      exact: true,
+    })
+    .click();
+  const download = await downloadPromise;
+  const csv = await readFile(await download.path(), "utf8");
+  assert.ok(csv.includes("person@example.test"));
+  assert.ok(csv.includes('"Question";"Answer"'));
+  assert.equal(csv.split("\r\n").length, 11);
   await responsive("admin");
   await page
     .locator("#admin-navigation")

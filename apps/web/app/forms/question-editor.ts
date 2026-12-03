@@ -27,3 +27,19 @@ export function moveQuestion(
   [next[index], next[target]] = [next[target], next[index]];
   return next;
 }
+
+export function choicePreset(
+  labels: string[],
+): Pick<
+  Question,
+  "type" | "options" | "correct" | "points" | "success" | "error"
+> {
+  return {
+    type: "single",
+    options: labels.map((text) => ({ id: crypto.randomUUID(), text })),
+    correct: [],
+    points: 0,
+    success: "",
+    error: "",
+  };
+}

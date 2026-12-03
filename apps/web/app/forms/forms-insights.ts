@@ -1,0 +1,62 @@
+import type { PortalForm, Question, Results } from "./forms-client";
+
+export const searchText = (value: string) =>
+  value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+export function matchesSearch(value: string, query: string) {
+  const text = searchText(value);
+  return searchText(query)
+    .split(/\s+/u)
+    .every((word) => text.includes(word));
+}
+export function hasAnswer(answer: string | string[]) {
+  return Array.isArray(answer) ? answer.length > 0 : answer.trim().length > 0;
+}
+export function questionStats(question: Question, results: Results) {
+  const answers = results.responses.flatMap((response) =>
+    response.results.filter(
+      (item) => item.questionId === question.id && hasAnswer(item.answer),
+    ),
+  );
+  return {
+    answers: answers.length,
+    correct: answers.filter((item) => item.correct === true).length,
+    options: question.options.map((option) => ({
+      ...option,
+      count: answers.filter(
+        (item) => Array.isArray(item.answer) && item.answer.includes(option.id),
+      ).length,
+    })),
+  };
+}
+export function formInsights(form: PortalForm, results: Results) {
+  const completed = new Set(
+    results.responses.map((item) => item.username.toLowerCase()),
+  );
+  const started = new Set(
+    (results.activity ?? [])
+      .filter((item) => item.startedAt)
+      .map((item) => item.email.toLowerCase()),
+  );
+  const scores = results.responses
+    .filter((item) => item.maximum > 0)
+    .map((item) => (100 * item.score) / item.maximum);
+  return {
+    pending: form.recipients.filter(
+      (email) => !completed.has(email.toLowerCase()),
+    ).length,
+    inProgress: form.recipients.filter(
+      (email) =>
+        started.has(email.toLowerCase()) && !completed.has(email.toLowerCase()),
+    ).length,
+    failed: results.deliveries.filter((item) => item.status === "failed")
+      .length,
+    scores: [0, 25, 50, 75].map((minimum, index) => ({
+      label: index === 3 ? "75–100 %" : `${minimum}–<${minimum + 25} %`,
+      count: scores.filter(
+        (score) =>
+          score >= minimum &&
+          (index === 3 ? score <= 100 : score < minimum + 25),
+      ).length,
+    })),
+  };
+}

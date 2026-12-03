@@ -58,6 +58,21 @@ utiles aux revues et à l'audit.
    dans l'espace personnel. Les gestionnaires retrouvent l'historique des
    modifications et l'audit des opérations autorisées.
 
+### Formulaires et questionnaires
+
+Les administrateurs et modérateurs disposent d’une bibliothèque de formulaires :
+exemples à adapter, questions à choix unique ou multiples, texte libre, modèles
+Oui/Non, Vrai/Faux et Satisfaction, notation facultative et aperçu sans envoi.
+Chaque formulaire correspond à une langue. Recherchez les destinataires dans
+l’annuaire (20 résultats par recherche) ou ajoutez leurs e-mails (200 maximum),
+puis publiez et envoyez immédiatement ou à une date et heure planifiées.
+
+Les résultats présentent la participation, les non-répondants, les erreurs
+d’envoi, la répartition des scores et les choix par question. Les filtres
+s’appliquent aux tableaux et aux exports CSV ; les indicateurs restent globaux.
+L’acceptation Graph ne prouve pas la réception du mail. Consultez le
+[guide des formulaires](docs/forms.md) pour le fonctionnement et ses limites.
+
 ### Rôles et espaces de travail
 
 | Rôle           | Fonctionnement                                                                                                                                               |

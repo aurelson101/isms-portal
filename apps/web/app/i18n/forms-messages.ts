@@ -1,4 +1,58 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  Yes: "Sí",
+  No: "No",
+  "Create a draft or adapt an example. Each form has one language; duplicate it to prepare another language version.":
+    "Cree un borrador o adapte un ejemplo. Cada formulario tiene un idioma; duplíquelo para preparar otra versión lingüística.",
+  "Choose single choice, multiple choices or free text. Yes/No, True/False and Satisfaction presets replace choices after confirmation and reset scoring. For a quiz, set points and correct answers.":
+    "Elija respuesta única, múltiple o texto libre. Los modelos Sí/No, Verdadero/Falso y Satisfacción reemplazan las opciones tras confirmar y restablecen la puntuación. Para un cuestionario, configure los puntos y las respuestas correctas.",
+  "Search a name, username or email and press Enter. The directory returns up to 20 people: refine the search as needed. Add a person or the displayed results, with a maximum of 200 recipients.":
+    "Busque un nombre, usuario o correo y pulse Entrar. El directorio devuelve hasta 20 personas: precise la búsqueda si hace falta. Añada una persona o los resultados mostrados, con un máximo de 200 destinatarios.",
+  "Save and test the preview: no real response or invitation is created. Publish, then choose Send now or a date and time with its timezone. The link is restricted to signed-in recipients.":
+    "Guarde y pruebe la vista previa: no se registra ninguna respuesta real ni se envía invitación. Publique y elija Enviar ahora o una fecha y hora con zona horaria. El enlace solo está disponible para los destinatarios autenticados.",
+  "In Results, refresh data, filter non-respondents or failures and export statistics or detailed answers as CSV. Exports follow filters; charts remain global. Unanswered optional questions are excluded from distributions.":
+    "En Resultados, actualice los datos, filtre los no respondientes o errores y exporte las estadísticas o respuestas detalladas en CSV. Las exportaciones respetan los filtros; los gráficos son globales. Las preguntas opcionales sin respuesta se excluyen de las distribuciones.",
+  "Accepted by Microsoft Graph does not guarantee delivery. An opening records access to the form, not opening the email; reading is self-declared. Responses and exports contain personal data: limit their distribution.":
+    "La aceptación de Microsoft Graph no garantiza la entrega. Una apertura registra el acceso al formulario, no la apertura del correo; la lectura es declarativa. Las respuestas y exportaciones contienen datos personales: limite su difusión.",
+
+  "Name, username or email": "Nombre, usuario o correo",
+  "Searching…": "Buscando…",
+  "Up to 20 results. Refine the name or email if the person is missing.":
+    "Hasta 20 resultados. Precise el nombre o correo si falta la persona.",
+  results: "resultados",
+  "Add results": "Añadir resultados",
+  Clear: "Borrar",
+  "No person with an email address. Refine your search.":
+    "No hay personas con correo electrónico. Precise la búsqueda.",
+  "Directory results": "Resultados del directorio",
+  "Enter valid email addresses, with a maximum of 200 recipients.":
+    "Introduzca direcciones válidas, con un máximo de 200 destinatarios.",
+  "Title, status or language": "Título, estado o idioma",
+  "Choice presets": "Opciones predefinidas",
+  "Replace choices and reset scoring?":
+    "¿Reemplazar las opciones y restablecer la puntuación?",
+  True: "Verdadero",
+  False: "Falso",
+  "Very dissatisfied": "Muy insatisfecho",
+  Dissatisfied: "Insatisfecho",
+  Neutral: "Neutral",
+  Satisfied: "Satisfecho",
+  "Very satisfied": "Muy satisfecho",
+  "Choose an answer preset": "Elegir opciones predefinidas",
+  "Yes / No": "Sí / No",
+  "True / False": "Verdadero / Falso",
+  "Satisfaction — 5 levels": "Satisfacción — 5 niveles",
+  "Export detailed answers": "Exportar respuestas detalladas",
+  "Awaiting response": "Sin respuesta",
+  "Sending failures": "Errores de envío",
+  "Score distribution": "Distribución de puntuaciones",
+  "Search recipients": "Buscar destinatarios",
+  "Response tracking": "Seguimiento de respuestas",
+  "Exports follow the filters. Indicators and charts cover the entire form.":
+    "Las exportaciones respetan los filtros. Los indicadores y gráficos abarcan todo el formulario.",
+  Unscored: "Sin puntuación",
+  "No results with these filters.": "No hay resultados con estos filtros.",
+  "How to use forms": "Cómo utilizar los formularios",
+
   "Examples to adapt": "Ejemplos para adaptar",
   "Example loaded: adapt the questions and recipients before sharing.":
     "Ejemplo cargado: adapte las preguntas y los destinatarios antes de compartirlo.",
@@ -169,6 +223,60 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  Yes: "Áno",
+  No: "Nie",
+  "Create a draft or adapt an example. Each form has one language; duplicate it to prepare another language version.":
+    "Vytvorte koncept alebo upravte príklad. Každý formulár má jeden jazyk; pre ďalší jazyk ho duplikujte.",
+  "Choose single choice, multiple choices or free text. Yes/No, True/False and Satisfaction presets replace choices after confirmation and reset scoring. For a quiz, set points and correct answers.":
+    "Vyberte jednu možnosť, viac možností alebo voľný text. Predvoľby Áno/Nie, Pravda/Nepravda a Spokojnosť po potvrdení nahradia možnosti a vynulujú bodovanie. Pri kvíze nastavte body a správne odpovede.",
+  "Search a name, username or email and press Enter. The directory returns up to 20 people: refine the search as needed. Add a person or the displayed results, with a maximum of 200 recipients.":
+    "Vyhľadajte meno, používateľa alebo e-mail a stlačte Enter. Adresár vráti najviac 20 osôb; podľa potreby spresnite hľadanie. Pridajte osobu alebo zobrazené výsledky, najviac 200 príjemcov.",
+  "Save and test the preview: no real response or invitation is created. Publish, then choose Send now or a date and time with its timezone. The link is restricted to signed-in recipients.":
+    "Uložte a otestujte náhľad: nevytvorí sa skutočná odpoveď ani pozvánka. Publikujte a vyberte Odoslať teraz alebo dátum a čas s časovým pásmom. Odkaz je určený prihláseným príjemcom.",
+  "In Results, refresh data, filter non-respondents or failures and export statistics or detailed answers as CSV. Exports follow filters; charts remain global. Unanswered optional questions are excluded from distributions.":
+    "Vo Výsledkoch obnovte údaje, filtrujte osoby bez odpovede alebo chyby a exportujte štatistiky alebo podrobné odpovede do CSV. Exporty rešpektujú filtre; grafy sú celkové. Nezodpovedané nepovinné otázky sa nezapočítavajú do rozdelenia.",
+  "Accepted by Microsoft Graph does not guarantee delivery. An opening records access to the form, not opening the email; reading is self-declared. Responses and exports contain personal data: limit their distribution.":
+    "Prijatie službou Microsoft Graph nezaručuje doručenie. Otvorenie zaznamenáva prístup k formuláru, nie otvorenie e-mailu; prečítanie potvrdzuje používateľ. Odpovede a exporty obsahujú osobné údaje: obmedzte ich šírenie.",
+
+  "Name, username or email": "Meno, prihlasovacie meno alebo e-mail",
+  "Searching…": "Vyhľadávanie…",
+  "Up to 20 results. Refine the name or email if the person is missing.":
+    "Najviac 20 výsledkov. Ak osoba chýba, spresnite meno alebo e-mail.",
+  results: "výsledkov",
+  "Add results": "Pridať výsledky",
+  Clear: "Vymazať",
+  "No person with an email address. Refine your search.":
+    "Nenašla sa osoba s e-mailom. Spresnite vyhľadávanie.",
+  "Directory results": "Výsledky adresára",
+  "Enter valid email addresses, with a maximum of 200 recipients.":
+    "Zadajte platné e-maily, najviac 200 príjemcov.",
+  "Title, status or language": "Názov, stav alebo jazyk",
+  "Choice presets": "Predvolené možnosti",
+  "Replace choices and reset scoring?":
+    "Nahradiť možnosti a vynulovať bodovanie?",
+  True: "Pravda",
+  False: "Nepravda",
+  "Very dissatisfied": "Veľmi nespokojný",
+  Dissatisfied: "Nespokojný",
+  Neutral: "Neutrálny",
+  Satisfied: "Spokojný",
+  "Very satisfied": "Veľmi spokojný",
+  "Choose an answer preset": "Vybrať predvolené odpovede",
+  "Yes / No": "Áno / Nie",
+  "True / False": "Pravda / Nepravda",
+  "Satisfaction — 5 levels": "Spokojnosť — 5 úrovní",
+  "Export detailed answers": "Exportovať podrobné odpovede",
+  "Awaiting response": "Bez odpovede",
+  "Sending failures": "Chyby odosielania",
+  "Score distribution": "Rozdelenie skóre",
+  "Search recipients": "Hľadať príjemcov",
+  "Response tracking": "Sledovanie odpovedí",
+  "Exports follow the filters. Indicators and charts cover the entire form.":
+    "Exporty rešpektujú filtre. Ukazovatele a grafy zahŕňajú celý formulár.",
+  Unscored: "Bez bodovania",
+  "No results with these filters.": "Pre tieto filtre nie sú výsledky.",
+  "How to use forms": "Ako používať formuláre",
+
   "Examples to adapt": "Príklady na úpravu",
   "Example loaded: adapt the questions and recipients before sharing.":
     "Príklad bol načítaný: pred zdieľaním upravte otázky a príjemcov.",

@@ -85,6 +85,7 @@ document volume as a single backup and restore unit.
 | Active Directory and LDAPS                                    | [active-directory.md](active-directory.md), [ldaps-certificates.md](ldaps-certificates.md)           |
 | Entra ID / SSO                                                | [sso.md](sso.md)                                                                                     |
 | Access model and ACLs                                         | [permissions.md](permissions.md)                                                                     |
+| Forms, questionnaires, delivery and statistics                | [forms.md](forms.md)                                                                                 |
 | Administrator operations                                      | [administration.md](administration.md)                                                               |
 | Security controls and incident response                       | [security.md](security.md), [troubleshooting.md](troubleshooting.md)                                 |
 | Backup, restore, and functional restore test                  | [backup-restore.md](backup-restore.md)                                                               |
