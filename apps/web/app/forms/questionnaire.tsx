@@ -16,7 +16,6 @@ export function Questionnaire({
   onSubmit,
   submission,
   closed = false,
-  readOnly = false,
   preview = false,
   onActivity,
   initialAnswers,
@@ -35,7 +34,6 @@ export function Questionnaire({
   onSubmit?: (answers: Record<string, string | string[]>) => Promise<void>;
   submission?: Submission | null;
   closed?: boolean;
-  readOnly?: boolean;
   preview?: boolean;
   onActivity?: (event: "started" | "read") => Promise<void>;
 }) {
@@ -138,7 +136,7 @@ export function Questionnaire({
           "Questions marked * are required.",
         )}
       </p>
-      {!submission && !readOnly && (
+      {!submission && (
         <div className="form-progress">
           <span>
             {answered} / {visible.length}{" "}
@@ -183,14 +181,6 @@ export function Questionnaire({
               )}
         </p>
       )}
-      {readOnly && (
-        <p className="notice">
-          {t(
-            "Vous pouvez consulter ce questionnaire. Seuls ses destinataires peuvent envoyer une réponse.",
-            "You can read this questionnaire. Only recipients can submit an answer.",
-          )}
-        </p>
-      )}
       {closed && !submission && (
         <p>
           {t("Ce questionnaire est clôturé.", "This questionnaire is closed.")}
@@ -200,7 +190,7 @@ export function Questionnaire({
         noValidate
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!onSubmit || readOnly || closed || submission || busy) return;
+          if (!onSubmit || closed || submission || busy) return;
           const missing = visible.filter((q) => {
             const value = answers[q.id];
             return (
@@ -242,7 +232,7 @@ export function Questionnaire({
             <fieldset
               key={q.id}
               id={`question-${q.id}`}
-              disabled={busy || closed || readOnly || Boolean(submission)}
+              disabled={busy || closed || Boolean(submission)}
               className={`form-question${q.type === "rating" ? " form-rating" : ""}`}
               aria-invalid={missingIds.includes(q.id) || undefined}
               aria-describedby={
@@ -380,7 +370,7 @@ export function Questionnaire({
           </div>
         )}
         {progressNotice && <p role="status">{progressNotice}</p>}
-        {!submission && !closed && !readOnly && onSaveProgress && (
+        {!submission && !closed && onSaveProgress && (
           <button
             type="button"
             disabled={busy}
@@ -405,7 +395,7 @@ export function Questionnaire({
             {t("Enregistrer ma progression", "Save my progress")}
           </button>
         )}
-        {!submission && !closed && !readOnly && (
+        {!submission && !closed && (
           <label className="form-choice">
             <input
               type="checkbox"
@@ -423,7 +413,7 @@ export function Questionnaire({
             )}
           </label>
         )}
-        {!submission && !closed && !readOnly && (
+        {!submission && !closed && (
           <button className="form-submit" type="submit" disabled={busy}>
             {busy
               ? t("Enregistrement…", "Saving…")

@@ -20,7 +20,6 @@ type Participant = {
   submission: Submission | null;
   closesAt?: string | null;
   saveProgress?: boolean;
-  readOnly?: boolean;
   draftAnswers?: {
     locale: string;
     answers: Record<string, string | string[]>;
@@ -53,10 +52,9 @@ export default function FormResponsePage({
         if (active) {
           setData(value);
           setError("");
-          if (!value.readOnly)
-            void request(`forms/${id}/activity`, "POST", {
-              event: "opened",
-            }).catch(() => undefined);
+          void request(`forms/${id}/activity`, "POST", {
+            event: "opened",
+          }).catch(() => undefined);
         }
       })
       .catch((e: Error) => {
@@ -70,11 +68,7 @@ export default function FormResponsePage({
     <nav
       className="form-completion-actions"
       data-position={position}
-      aria-label={translate(
-        locale,
-        "Après le questionnaire",
-        "After the questionnaire",
-      )}
+      aria-label={translate(locale, "Navigation", "Navigation")}
     >
       <a
         href="/"
@@ -101,7 +95,7 @@ export default function FormResponsePage({
           <span>{branding.title}</span>
         </a>
       </header>
-      {completed && renderCompletionActions("top")}
+      {data && renderCompletionActions("top")}
       {error ? (
         <p role="alert">{error}</p>
       ) : data ? (
@@ -131,7 +125,6 @@ export default function FormResponsePage({
           onActivity={async (event) => {
             await request(`forms/${id}/activity`, "POST", { event });
           }}
-          readOnly={data.readOnly}
           closed={data.status === "closed"}
           onSubmit={async (answers) => {
             const submission = await request<Submission>(
@@ -146,7 +139,7 @@ export default function FormResponsePage({
       ) : (
         <p aria-busy="true">…</p>
       )}
-      {completed && renderCompletionActions("bottom")}
+      {data && renderCompletionActions("bottom")}
     </main>
   );
 }

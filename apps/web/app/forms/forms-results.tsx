@@ -144,10 +144,7 @@ export function FormsResults({
             [t("Échecs d’envoi", "Sending failures"), insights.failed],
             [t("Formulaires ouverts", "Forms opened"), stats.opened],
             [t("Lectures confirmées", "Confirmed reads"), stats.read],
-            [
-              t("Réponses reçues", "Responses received"),
-              `${stats.completed} (${stats.completionRate}%)`,
-            ],
+            [t("Réponses reçues", "Responses received"), stats.completed],
             [
               t("Score moyen", "Average score"),
               stats.averageScore === null ? "—" : `${stats.averageScore}%`,

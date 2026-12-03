@@ -66,15 +66,6 @@ test("a participant can return home and reopen their submitted answers", async (
         content,
         submission: null,
       },
-      "/api/forms/shared-survey": {
-        id: "shared-survey",
-        status: "published",
-        readOnly: true,
-        locale: "en",
-        languages: ["en"],
-        content,
-        submission: null,
-      },
       "/api/forms/survey/responses": submission,
       "/api/forms/history/me": [
         {
@@ -89,18 +80,18 @@ test("a participant can return home and reopen their submitted answers", async (
       json: responses[pathname] ?? (pathname === "/api/branding" ? {} : []),
     });
   });
-  await page.goto("/forms/shared-survey");
-  await expect(
-    page.getByRole("heading", { name: "Workplace survey" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Your feedback" }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Submit my answers" }),
-  ).toHaveCount(0);
-
   await page.goto("/forms/survey");
+  for (const position of ["top", "bottom"]) {
+    const actions = page.locator(
+      `.form-completion-actions[data-position="${position}"]`,
+    );
+    await expect(
+      actions.getByRole("link", { name: "Back to home" }),
+    ).toBeVisible();
+    await expect(
+      actions.getByRole("link", { name: "My questionnaire answers" }),
+    ).toBeVisible();
+  }
   await page
     .getByRole("textbox", { name: "Your feedback" })
     .fill("My saved feedback");

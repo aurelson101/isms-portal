@@ -338,7 +338,6 @@ export class FormsService {
     const [responseRows, deliveryRows, activityRows] = await Promise.all([
       this.prisma.applicationSetting.findMany({
         where: { key: { startsWith: `forms.response.${id}.` } },
-        take: 200,
       }),
       this.prisma.applicationSetting.findMany({
         where: { key: { startsWith: `forms.delivery.${id}.` } },
@@ -346,7 +345,6 @@ export class FormsService {
       }),
       this.prisma.applicationSetting.findMany({
         where: { key: { startsWith: `forms.activity.${id}.` } },
-        take: 200,
       }),
     ]);
     const responses = responseRows.map(
@@ -355,8 +353,13 @@ export class FormsService {
     const deliveries = deliveryRows.map((r) => r.value as unknown as Delivery);
     const activity = activityRows.map((r) => r.value as unknown as Activity);
     const scored = responses.filter((r) => r.maximum > 0);
+    const invited = new Set(f.recipients);
+    const invitedResponses = responses.filter((r) =>
+      invited.has(r.username),
+    ).length;
+    const startedByUser = new Map(activity.map((a) => [a.email, a.startedAt]));
     const durations = responses.flatMap((r) => {
-      const start = activity.find((a) => a.email === r.username)?.startedAt;
+      const start = startedByUser.get(r.username);
       const seconds = start
         ? (Date.parse(r.submittedAt) - Date.parse(start)) / 1000
         : -1;
@@ -374,7 +377,7 @@ export class FormsService {
         started: activity.filter((a) => a.startedAt).length,
         completed: responses.length,
         completionRate: f.recipients.length
-          ? Math.round((100 * responses.length) / f.recipients.length)
+          ? Math.round((100 * invitedResponses) / f.recipients.length)
           : 0,
         averageScore: scored.length
           ? Math.round(
@@ -623,9 +626,10 @@ export class FormsService {
     if (
       f.status === "draft" ||
       f.status === "archived" ||
-      !f.recipients.includes(username.trim().toLowerCase())
+      ((f.status !== "published" || expired(f)) &&
+        !f.recipients.includes(username.trim().toLowerCase()))
     )
-      throw new ForbiddenException("This form is reserved for its recipients");
+      throw new ForbiddenException("This questionnaire is unavailable");
   }
   async responseHistory(username: string) {
     const user = username.trim().toLowerCase();
@@ -689,16 +693,11 @@ export class FormsService {
   async participant(id: string, username: string, requested?: string) {
     const f = await this.read(id);
     const user = username.trim().toLowerCase();
-    const isRecipient = f.recipients.includes(user);
-    if (!isRecipient && (f.status !== "published" || expired(f)))
-      throw new ForbiddenException("This form is reserved for its recipients");
-    if (isRecipient) this.authorize(f, user);
+    this.authorize(f, user);
     id = f.id;
-    const previous = isRecipient
-      ? await this.prisma.applicationSetting.findUnique({
-          where: { key: `forms.response.${id}.${hash(user)}` },
-        })
-      : null;
+    const previous = await this.prisma.applicationSetting.findUnique({
+      where: { key: `forms.response.${id}.${hash(user)}` },
+    });
     const submitted = previous?.value as { locale: FormLocale } | undefined;
     const selected =
       submitted?.locale ??
@@ -710,18 +709,16 @@ export class FormsService {
       id,
       status: f.status === "published" && expired(f) ? "closed" : f.status,
       closesAt: f.settings?.closesAt ?? null,
-      readOnly: !isRecipient,
-      saveProgress: isRecipient && f.settings?.saveProgress === true,
-      draftAnswers:
-        isRecipient && f.settings?.saveProgress
-          ? ((
-              await this.prisma.applicationSetting.findUnique({
-                where: {
-                  key: `forms.draft.${id}.${hash(username.trim().toLowerCase())}`,
-                },
-              })
-            )?.value as { locale?: string; answers?: unknown } | null)
-          : null,
+      saveProgress: f.settings?.saveProgress === true,
+      draftAnswers: f.settings?.saveProgress
+        ? ((
+            await this.prisma.applicationSetting.findUnique({
+              where: {
+                key: `forms.draft.${id}.${hash(username.trim().toLowerCase())}`,
+              },
+            })
+          )?.value as { locale?: string; answers?: unknown } | null)
+        : null,
       languages: f.languages,
       locale: selected,
       content: participantContent(c),

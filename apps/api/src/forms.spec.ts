@@ -209,14 +209,13 @@ describe("forms role restrictions and lifecycle", () => {
     expect(guard.canActivate(context(["ISMS-MODERATOR-MANAGE"]))).toBe(true);
     expect(guard.canActivate(context(["ISMS-LOCAL-ADMINS"]))).toBe(true);
   });
-  it("rejects another user's response and freezes published questions", async () => {
+  it("accepts answers from link holders and freezes published questions", async () => {
     const { service } = setup();
     const f = await service.save(draft(), "admin");
     const published = await service.status(f.id, f.revision, "published");
     await expect(
       service.participant(published.slug ?? f.id, "stranger@example.test"),
     ).resolves.toMatchObject({
-      readOnly: true,
       submission: null,
       draftAnswers: null,
       saveProgress: false,
@@ -228,7 +227,11 @@ describe("forms role restrictions and lifecycle", () => {
         locale: "fr",
         answers: { q1: ["b"] },
       }),
-    ).rejects.toThrow(ForbiddenException);
+    ).resolves.toMatchObject({ score: 1 });
+    expect((await service.results(f.id)).stats).toMatchObject({
+      completed: 1,
+      completionRate: 0,
+    });
     await expect(
       service.save({ ...draft(), revision: published.revision }, "admin", f.id),
     ).rejects.toThrow(ConflictException);
@@ -239,6 +242,10 @@ describe("forms role restrictions and lifecycle", () => {
       answers: { q1: ["b"] },
     });
     expect(response.score).toBe(1);
+    expect((await service.results(f.id)).stats).toMatchObject({
+      completed: 2,
+      completionRate: 100,
+    });
     await expect(
       service.submit(f.id, "person@example.test", {
         locale: "fr",
@@ -289,7 +296,7 @@ describe("form management, tracking and schedules", () => {
     });
     await expect(
       service.activity(f.id, "outsider@example.test", "read"),
-    ).rejects.toThrow(ForbiddenException);
+    ).resolves.toEqual({ recorded: true });
   });
   it("archives retain responses, restore closed and delete only their own data", async () => {
     const { service, rows } = setup();
@@ -590,9 +597,9 @@ describe("optional form features", () => {
     await expect(
       service.saveDraft(f.id, "outsider@example.test", {
         locale: "fr",
-        answers: {},
+        answers: { q1: ["a"] },
       }),
-    ).rejects.toThrow(ForbiddenException);
+    ).resolves.toEqual({ saved: true });
     await service.saveDraft(f.id, "person@example.test", {
       locale: "fr",
       answers: { q1: ["b"] },
@@ -600,6 +607,9 @@ describe("optional form features", () => {
     expect(
       (await service.participant(f.id, "person@example.test")).draftAnswers,
     ).toMatchObject({ answers: { q1: ["b"] } });
+    expect(
+      (await service.participant(f.id, "outsider@example.test")).draftAnswers,
+    ).toMatchObject({ answers: { q1: ["a"] } });
     await service.submit(f.id, "person@example.test", {
       locale: "fr",
       answers: { q1: ["b"] },
@@ -660,7 +670,7 @@ describe("optional form features", () => {
       [first.id, second.id],
     );
   });
-  it("renames published links while preserving invitations and read-only access", async () => {
+  it("renames published links while preserving invitations and participation", async () => {
     const { service } = setup();
     const f = await service.save(draft(), "admin");
     const published = await service.status(f.id, f.revision, "published");
@@ -677,7 +687,7 @@ describe("optional form features", () => {
     );
     await expect(
       service.participant(updated.slug!, "outsider@example.test"),
-    ).resolves.toMatchObject({ readOnly: true, submission: null });
+    ).resolves.toMatchObject({ submission: null });
     await service.status(f.id, updated.revision, "closed");
     await expect(
       service.participant(updated.slug!, "outsider@example.test"),
