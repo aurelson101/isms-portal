@@ -1,4 +1,8 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "My forms": "Mis formularios",
+  "Preview format": "Formato de vista previa",
+  Computer: "Ordenador",
+  Mobile: "Móvil",
   "Send the form": "Enviar el formulario",
   "Choose how to send": "Elegir el modo de envío",
   "Send now": "Enviar ahora",
@@ -156,6 +160,10 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "My forms": "Moje formuláre",
+  "Preview format": "Formát ukážky",
+  Computer: "Počítač",
+  Mobile: "Mobil",
   "Send the form": "Odoslať formulár",
   "Choose how to send": "Vyberte spôsob odoslania",
   "Send now": "Odoslať teraz",

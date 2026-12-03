@@ -18,7 +18,14 @@ import { FormDelivery, FormsEmailPreview } from "./forms-delivery";
 import { FormsResults } from "./forms-results";
 import classificationTemplate from "./classification-template.json";
 import "./forms.css";
-type Summary = { id: string; title: string; status: string };
+type Summary = {
+  id: string;
+  title: string;
+  status: string;
+  questionCount?: number;
+  recipientCount?: number;
+  languages?: FormLocale[];
+};
 type DirectoryUser = {
   username: string;
   displayName: string;
@@ -61,6 +68,7 @@ export function FormsPanel({
   }, [error]);
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState("desktop");
   const [results, setResults] = useState<Results | null>(null);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<DirectoryUser[]>([]);
@@ -320,8 +328,10 @@ export function FormsPanel({
               Classification — English (10 questions)
             </button>
           </div>
-          <div className="forms-columns">
-            <aside className="form-card">
+          <div
+            className={`forms-columns${form ? " forms-editing" : " forms-overview"}`}
+          >
+            <aside className="form-card forms-library">
               <h2>{t("Questionnaires", "Questionnaires")}</h2>
               <div className="forms-list-tabs">
                 <button
@@ -345,33 +355,60 @@ export function FormsPanel({
                   onChange={(e) => setListSearch(e.target.value)}
                 />
               </label>
-              {visibleList.length ? (
-                visibleList.map((item) => (
-                  <button
-                    className={`form-list-item${item.id === form?.id ? " active" : ""}`}
-                    disabled={busy}
-                    key={item.id}
-                    onClick={() => void open(item.id)}
-                  >
-                    {item.title}
-                    <small>
-                      {item.status === "draft"
-                        ? t("Brouillon", "Draft")
-                        : item.status === "published"
-                          ? t("Publié", "Published")
-                          : item.status === "archived"
-                            ? t("Archivé", "Archived")
-                            : t("Clôturé", "Closed")}
-                    </small>
-                  </button>
-                ))
-              ) : (
-                <p>{t("Aucun questionnaire.", "No questionnaires.")}</p>
-              )}
+              <div className="forms-library-grid">
+                {visibleList.length ? (
+                  visibleList.map((item) => (
+                    <button
+                      className={`form-list-item${item.id === form?.id ? " active" : ""}`}
+                      disabled={busy}
+                      key={item.id}
+                      onClick={() => void open(item.id)}
+                    >
+                      <span className="forms-card-cover" aria-hidden="true">
+                        <span>▤</span>
+                      </span>
+                      <strong>{item.title}</strong>
+                      <small>
+                        {item.status === "draft"
+                          ? t("Brouillon", "Draft")
+                          : item.status === "published"
+                            ? t("Publié", "Published")
+                            : item.status === "archived"
+                              ? t("Archivé", "Archived")
+                              : t("Clôturé", "Closed")}
+                      </small>
+                    </button>
+                  ))
+                ) : (
+                  <p>{t("Aucun questionnaire.", "No questionnaires.")}</p>
+                )}
+              </div>
             </aside>
             {form && (
-              <section className="form-card">
-                <div className="form-toolbar">
+              <section className="form-card forms-editor">
+                <div className="form-toolbar forms-editor-heading">
+                  <button
+                    className="forms-back"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        dirty &&
+                        !window.confirm(
+                          t(
+                            "Abandonner les modifications non enregistrées ?",
+                            "Discard unsaved changes?",
+                          ),
+                        )
+                      )
+                        return;
+                      setForm(null);
+                      setDirty(false);
+                      setPreview(false);
+                      setResults(null);
+                    }}
+                  >
+                    ← {t("Mes formulaires", "My forms")}
+                  </button>
                   <h2>
                     {form.content.title ||
                       t("Nouveau questionnaire", "New questionnaire")}
@@ -382,64 +419,71 @@ export function FormsPanel({
                   className="form-view-tabs"
                   aria-label={t("Vues du formulaire", "Form views")}
                 >
-                  <button
-                    className={view === "edit" ? "active" : ""}
-                    onClick={() => {
-                      setView("edit");
-                      setPreview(false);
-                    }}
-                  >
-                    {t("Questions", "Questions")}
-                  </button>
-                  <button
-                    disabled={busy || !form.id}
-                    className={view === "results" ? "active" : ""}
-                    onClick={() =>
-                      void run(async () => {
-                        setResults(
-                          await request<Results>(
-                            `admin/forms/${form.id}/results`,
-                          ),
-                        );
-                        setView("results");
+                  <div className="forms-primary-tabs">
+                    <button
+                      className={view === "edit" ? "active" : ""}
+                      onClick={() => {
+                        setView("edit");
                         setPreview(false);
-                      })
-                    }
-                  >
-                    {t("Réponses et statistiques", "Responses and statistics")}
-                  </button>
-                  <button
-                    className={view === "preview" ? "active" : ""}
-                    onClick={() => {
-                      setView("preview");
-                      setPreview(true);
-                      setTestResult(null);
-                    }}
-                  >
-                    {t("Tester le formulaire", "Test the form")}
-                  </button>
-                  <button
-                    disabled={busy || !form.id || form.status === "draft"}
-                    className={view === "delivery" ? "active" : ""}
-                    onClick={() => {
-                      setView("delivery");
-                      setPreview(false);
-                    }}
-                  >
-                    {t("Envoi et lien", "Sending and link")}
-                  </button>
-                  <button
-                    disabled={!form.id || dirty}
-                    className={view === "email" ? "active" : ""}
-                    onClick={() => {
-                      setView("email");
-                      setPreview(false);
-                    }}
-                  >
-                    {t("Aperçu de l’e-mail", "Email preview")}
-                  </button>
+                      }}
+                    >
+                      {t("Questions", "Questions")}
+                    </button>
+                    <button
+                      disabled={busy || !form.id}
+                      className={view === "results" ? "active" : ""}
+                      onClick={() =>
+                        void run(async () => {
+                          setResults(
+                            await request<Results>(
+                              `admin/forms/${form.id}/results`,
+                            ),
+                          );
+                          setView("results");
+                          setPreview(false);
+                        })
+                      }
+                    >
+                      {t(
+                        "Réponses et statistiques",
+                        "Responses and statistics",
+                      )}
+                    </button>
+                  </div>
+                  <div className="forms-secondary-tools">
+                    <button
+                      className={view === "preview" ? "active" : ""}
+                      onClick={() => {
+                        setView("preview");
+                        setPreview(true);
+                        setTestResult(null);
+                      }}
+                    >
+                      {t("Tester le formulaire", "Test the form")}
+                    </button>
+                    <button
+                      disabled={busy || !form.id || form.status === "draft"}
+                      className={view === "delivery" ? "active" : ""}
+                      onClick={() => {
+                        setView("delivery");
+                        setPreview(false);
+                      }}
+                    >
+                      {t("Envoi et lien", "Sending and link")}
+                    </button>
+                    <button
+                      disabled={!form.id || dirty}
+                      className={view === "email" ? "active" : ""}
+                      onClick={() => {
+                        setView("email");
+                        setPreview(false);
+                      }}
+                    >
+                      {t("Aperçu de l’e-mail", "Email preview")}
+                    </button>
+                  </div>
                 </nav>
-                <div hidden={view !== "edit"}>
+                <div className="forms-question-editor" hidden={view !== "edit"}>
                   <fieldset disabled={busy || !draft}>
                     <label>
                       {t("Langue de rédaction", "Source language")}
@@ -712,6 +756,7 @@ export function FormsPanel({
                       ))}
                       {sourceEditing && (
                         <button
+                          className="forms-add-question"
                           disabled={displayed.questions.length >= 50}
                           onClick={() =>
                             updateContent({
@@ -1002,29 +1047,53 @@ export function FormsPanel({
                   </button>
                 )}
                 {preview && displayed && (
-                  <Questionnaire
-                    key={`${editingLocale}-${testResult ? "result" : "edit"}`}
-                    content={displayed}
-                    locale={editingLocale}
-                    available={[form.source]}
-                    onLanguage={() => undefined}
-                    submission={testResult}
-                    onSubmit={async (answers) => {
-                      const result = await request<
-                        Pick<Submission, "score" | "maximum" | "results">
-                      >("admin/forms/preview", "POST", {
-                        content: displayed,
-                        answers,
-                      });
-                      setTestResult({
-                        ...result,
-                        username: "preview",
-                        locale: form.source,
-                        submittedAt: new Date().toISOString(),
-                      });
-                    }}
-                    preview
-                  />
+                  <div
+                    className="forms-preview-toolbar"
+                    role="group"
+                    aria-label={t("Format de l’aperçu", "Preview format")}
+                  >
+                    <button
+                      aria-pressed={previewDevice === "desktop"}
+                      onClick={() => setPreviewDevice("desktop")}
+                    >
+                      {t("Ordinateur", "Computer")}
+                    </button>
+                    <button
+                      aria-pressed={previewDevice === "mobile"}
+                      onClick={() => setPreviewDevice("mobile")}
+                    >
+                      {t("Mobile", "Mobile")}
+                    </button>
+                  </div>
+                )}
+                {preview && displayed && (
+                  <div
+                    className={`forms-preview-surface ${previewDevice === "mobile" ? "forms-preview-mobile" : "forms-preview-desktop"}`}
+                  >
+                    <Questionnaire
+                      key={`${editingLocale}-${testResult ? "result" : "edit"}`}
+                      content={displayed}
+                      locale={editingLocale}
+                      available={[form.source]}
+                      onLanguage={() => undefined}
+                      submission={testResult}
+                      onSubmit={async (answers) => {
+                        const result = await request<
+                          Pick<Submission, "score" | "maximum" | "results">
+                        >("admin/forms/preview", "POST", {
+                          content: displayed,
+                          answers,
+                        });
+                        setTestResult({
+                          ...result,
+                          username: "preview",
+                          locale: form.source,
+                          submittedAt: new Date().toISOString(),
+                        });
+                      }}
+                      preview
+                    />
+                  </div>
                 )}
               </section>
             )}

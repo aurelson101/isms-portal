@@ -262,6 +262,33 @@ try {
       .count(),
     0,
   );
+  await page.getByRole("button", { name: "Mobile", exact: true }).click();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Mobile", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".forms-preview-mobile")?.getBoundingClientRect()
+        .width <= 391,
+  );
+  assert.ok(
+    (await page
+      .locator(".forms-preview-mobile")
+      .evaluate((element) => element.getBoundingClientRect().width)) <= 391,
+  );
+  await page
+    .locator('section.form-card input[name="q1"][value="q1o1"]')
+    .check();
+  await page.getByRole("button", { name: "Ordinateur", exact: true }).click();
+  assert.equal(
+    await page
+      .locator('section.form-card input[name="q1"][value="q1o1"]')
+      .isChecked(),
+    true,
+  );
   await answerQuestions();
   await page
     .getByRole("button", { name: "Tester mes réponses", exact: true })
@@ -297,6 +324,26 @@ try {
   assert.equal(createCalls, 2);
   assert.equal(form.content.title.endsWith(" (copie)"), true);
   assert.deepEqual(form.recipients, []);
+  await page
+    .getByRole("button", { name: "Mes formulaires", exact: false })
+    .click();
+  await page.locator(".forms-overview .form-list-item").first().waitFor();
+  assert.equal(
+    await page.locator(".forms-overview .forms-card-cover").first().isVisible(),
+    true,
+  );
+  await mkdir(new URL("../test-results/forms/", import.meta.url), {
+    recursive: true,
+  });
+  await page.screenshot({
+    path: new URL(
+      "../test-results/forms/forms-library.png",
+      import.meta.url,
+    ).pathname.replace(/^\/([A-Z]:)/, "$1"),
+    fullPage: false,
+  });
+  await page.locator(".forms-overview .form-list-item").first().click();
+
   await responsive("moderator");
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
