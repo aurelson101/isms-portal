@@ -33,6 +33,9 @@ class RecipientGroupDto {
 class RevisionDto {
   @IsInt() @Min(1) revision!: number;
 }
+class LinkDto extends RevisionDto {
+  @Allow() slug?: unknown;
+}
 class SubmissionDto {
   @Allow() locale?: unknown;
   @Allow() answers?: unknown;
@@ -94,6 +97,21 @@ export class FormsAdminController {
   ) {
     const result = await this.forms.save(body, req.identity.username, id);
     await this.audit.record(req, "form.update", `form:${id}`, "success");
+    return result;
+  }
+  @Put(":id/link") async renameLink(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Body() body: LinkDto,
+  ) {
+    const result = await this.forms.renameLink(id, body.revision, body.slug);
+    await this.audit.record(
+      req,
+      "form.link.rename",
+      `form:${result.id}`,
+      "success",
+      { slug: result.slug },
+    );
     return result;
   }
   @Post(":id/publish")

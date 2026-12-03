@@ -28,6 +28,7 @@ export function FormDelivery({
   onChanged: (value: PortalForm | null) => Promise<void>;
 }) {
   const t = (fr: string, en: string) => translate(locale, fr, en);
+  const [linkDraft, setLinkDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [mode, setMode] = useState<"now" | "scheduled" | null>(
     form.scheduleState === "pending" ? "scheduled" : null,
@@ -197,6 +198,52 @@ export function FormDelivery({
             </>
           )}
         </section>
+      )}
+      {form.id && form.status !== "archived" && (
+        <fieldset
+          disabled={busy || dirty || form.scheduleState === "sending"}
+          className="form-custom-link"
+        >
+          <legend>{t("Personnaliser le lien", "Customize link")}</legend>
+          <p>
+            {t(
+              "Modifiez uniquement le nom après /forms/. Les anciens liens resteront valides.",
+              "Change only the name after /forms/. Previous links will remain valid.",
+            )}
+          </p>
+          <label>
+            {t("Nom dans l’adresse du formulaire", "Form URL name")}
+            <input
+              type="text"
+              maxLength={90}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={linkDraft ?? form.slug ?? ""}
+              onChange={(e) => setLinkDraft(e.target.value)}
+              placeholder="classification-protection-en"
+            />
+          </label>
+          <button
+            disabled={
+              linkDraft === null || linkDraft.trim().toLowerCase() === form.slug
+            }
+            onClick={() =>
+              void onAction(async () => {
+                const updated = await request<PortalForm>(
+                  `admin/forms/${form.id}/link`,
+                  "PUT",
+                  { revision: form.revision, slug: linkDraft },
+                );
+                await onChanged(updated);
+                setLinkDraft(null);
+                setCopied(false);
+              })
+            }
+          >
+            {t("Enregistrer le lien", "Save link")}
+          </button>
+        </fieldset>
       )}
       {form.id && form.status !== "draft" && (
         <div className="form-link">

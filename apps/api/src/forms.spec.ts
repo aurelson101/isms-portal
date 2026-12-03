@@ -622,4 +622,70 @@ describe("optional form features", () => {
       [first.id, second.id],
     );
   });
+  it("renames published links while keeping old invitations and access restrictions", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    const published = await service.status(f.id, f.revision, "published");
+    const updated = await service.renameLink(
+      f.id,
+      published.revision,
+      "classification-protection-en",
+    );
+    expect(updated.slug).toBe("classification-protection-en");
+    expect((await service.read(f.slug!)).id).toBe(f.id);
+    expect((await service.read(updated.slug!)).id).toBe(f.id);
+    expect((await service.participant(f.slug!, "person@example.test")).id).toBe(
+      f.id,
+    );
+    await expect(
+      service.participant(updated.slug!, "outsider@example.test"),
+    ).rejects.toThrow(ForbiddenException);
+  });
+  it("prevents duplicate names, old-alias reuse and stale link changes", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    const first = await service.renameLink(f.id, f.revision, "awareness-en");
+    const second = await service.renameLink(
+      f.id,
+      first.revision,
+      "awareness-2027-en",
+    );
+    const other = await service.save(draft(), "admin");
+    await expect(
+      service.renameLink(other.id, other.revision, second.slug),
+    ).rejects.toThrow(ConflictException);
+    await expect(
+      service.renameLink(other.id, other.revision, first.slug),
+    ).rejects.toThrow(ConflictException);
+    await expect(
+      service.renameLink(f.id, f.revision, "stale-update"),
+    ).rejects.toThrow(ConflictException);
+    await expect(
+      service.renameLink(other.id, other.revision, f.slug),
+    ).rejects.toThrow(ConflictException);
+    expect((await service.read(first.slug!)).id).toBe(f.id);
+  });
+  it("rejects unsafe link paths and keeps deleted links reserved", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    for (const slug of [
+      "../admin",
+      "https://example.test/quiz",
+      "a",
+      "a--b",
+      "admin",
+      f.id,
+      "évaluation",
+    ])
+      await expect(service.renameLink(f.id, f.revision, slug)).rejects.toThrow(
+        BadRequestException,
+      );
+    const renamed = await service.renameLink(f.id, f.revision, "reserved-quiz");
+    await service.lifecycle(f.id, renamed.revision, "delete");
+    await expect(service.read("reserved-quiz")).rejects.toThrow();
+    const other = await service.save(draft(), "admin");
+    await expect(
+      service.renameLink(other.id, other.revision, "reserved-quiz"),
+    ).rejects.toThrow(ConflictException);
+  });
 });

@@ -57,6 +57,17 @@ export class FormsService {
   ) {}
   async read(id: string, db: Store = this.prisma): Promise<PortalForm> {
     if (!/^[a-z0-9-]{1,120}$/u.test(id)) throw new NotFoundException();
+    if (!/^[a-f0-9-]{36}$/u.test(id)) {
+      const alias = await db.applicationSetting.findUnique({
+        where: { key: `forms.link.${id}` },
+      });
+      if (alias) {
+        const target = (alias.value as { id?: unknown }).id;
+        if (typeof target !== "string" || !/^[a-f0-9-]{36}$/u.test(target))
+          throw new NotFoundException();
+        id = target;
+      }
+    }
     const row = /^[a-f0-9-]{36}$/u.test(id)
       ? await db.applicationSetting.findUnique({ where: { key: prefix + id } })
       : await db.applicationSetting.findFirst({
@@ -67,6 +78,61 @@ export class FormsService {
         });
     if (!row) throw new NotFoundException("Form not found");
     return row.value as unknown as PortalForm;
+  }
+  private async reserveSlug(db: Store, slug: string, id: string) {
+    const claimed = await db.applicationSetting.findUnique({
+      where: { key: `forms.link.${slug}` },
+    });
+    const legacy = await db.applicationSetting.findFirst({
+      where: {
+        key: { startsWith: prefix },
+        value: { path: ["slug"], equals: slug },
+      },
+    });
+    if (
+      (claimed && (claimed.value as { id: string }).id !== id) ||
+      (legacy && legacy.key !== prefix + id)
+    )
+      throw new ConflictException(
+        "Cette adresse est déjà utilisée ou réservée. Choisissez un autre nom.",
+      );
+    await this.put(db, `forms.link.${slug}`, { id });
+  }
+  async renameLink(id: string, revision: number, raw: unknown) {
+    const slug = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+    if (
+      slug.length < 3 ||
+      slug.length > 90 ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug) ||
+      /^[a-f0-9-]{36}$/u.test(slug) ||
+      ["new", "admin", "moderator", "preview", "api"].includes(slug)
+    )
+      throw new BadRequestException(
+        "Utilisez 3 à 90 caractères : lettres sans accent, chiffres et tirets.",
+      );
+    const original = await this.read(id);
+    return this.locked(original.id, async (db) => {
+      const form = await this.read(original.id, db);
+      if (
+        form.revision !== revision ||
+        form.status === "archived" ||
+        form.scheduleState === "sending"
+      )
+        throw new ConflictException(
+          "Actualisez le formulaire ou attendez la fin de l’envoi.",
+        );
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('forms.slug.namespace'))`;
+      await this.reserveSlug(db, slug, form.id);
+      if (form.slug) await this.reserveSlug(db, form.slug, form.id);
+      const next = {
+        ...form,
+        slug,
+        revision: form.revision + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      await this.put(db, prefix + form.id, next);
+      return next;
+    });
   }
   private async put(db: Store, key: string, value: unknown) {
     return db.applicationSetting.upsert({
@@ -164,6 +230,8 @@ export class FormsService {
         createdAt: previous?.createdAt ?? now,
         updatedAt: now,
       };
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('forms.slug.namespace'))`;
+      await this.reserveSlug(db, form.slug!, formId);
       await this.put(db, prefix + formId, form);
       return form;
     });

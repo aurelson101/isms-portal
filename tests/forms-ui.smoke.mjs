@@ -163,7 +163,12 @@ await page.route("**/api/**", async (route) => {
         averageScore: 90,
       },
     ];
-  else if (path === `/api/admin/forms/${id}/results`) value = result();
+  else if (path === `/api/admin/forms/${id}/link`) {
+    const body = route.request().postDataJSON();
+    form.slug = body.slug;
+    form.revision++;
+    value = form;
+  } else if (path === `/api/admin/forms/${id}/results`) value = result();
   else if (path === `/api/admin/forms/${id}` && method === "GET") value = form;
   else if (path === `/api/admin/forms/${id}` && method === "PUT") {
     updateCalls++;
@@ -607,6 +612,19 @@ try {
   assert.equal(updateCalls, 1);
   assert.equal(form.status, "published");
   assert.equal(sendCalls, 0);
+  const originalSlug = form.slug;
+  await page
+    .getByLabel("Nom dans l’adresse du formulaire", { exact: true })
+    .fill("classification-protection-en");
+  await page
+    .getByRole("button", { name: "Enregistrer le lien", exact: true })
+    .click();
+  await page
+    .locator('.form-link a[href="/forms/classification-protection-en"]')
+    .waitFor();
+  assert.notEqual(form.slug, originalSlug);
+  assert.equal(form.slug, "classification-protection-en");
+
   assert.equal(
     await page
       .getByRole("radio", { name: "Envoyer maintenant", exact: true })

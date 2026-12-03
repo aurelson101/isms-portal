@@ -1,4 +1,10 @@
 export const formsSpanishMessages: Readonly<Record<string, string>> = {
+  "Customize link": "Personalizar enlace",
+  "Change only the name after /forms/. Previous links will remain valid.":
+    "Cambie solo el nombre después de /forms/. Los enlaces anteriores seguirán siendo válidos.",
+  "Form URL name": "Nombre en la dirección del formulario",
+  "Save link": "Guardar enlace",
+
   "Published. Choose a sending mode; no invitation has been sent.":
     "Publicado. Elija un modo de envío; no se ha enviado ninguna invitación.",
 
@@ -285,6 +291,12 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   responses: "respuestas",
 };
 export const formsSlovakMessages: Readonly<Record<string, string>> = {
+  "Customize link": "Prispôsobiť odkaz",
+  "Change only the name after /forms/. Previous links will remain valid.":
+    "Zmeňte iba názov za /forms/. Predchádzajúce odkazy zostanú platné.",
+  "Form URL name": "Názov v adrese formulára",
+  "Save link": "Uložiť odkaz",
+
   "Published. Choose a sending mode; no invitation has been sent.":
     "Publikované. Vyberte spôsob odoslania; žiadna pozvánka nebola odoslaná.",
 

@@ -134,3 +134,13 @@ and options; duplicate a published form to prepare another campaign session.
 Administrators and moderators use the same FormsPanel, options, results and API
 permissions. Both have a help entry using shared form instructions. Administrative
 identity, server and global configuration menus remain role restricted.
+
+## Customize the form address
+
+In the saved form, open **Sending and link** (or the draft's link section), enter
+a URL name and choose **Save link**. Administrators and moderators can rename
+links without changing questions or responses. Use 3–90 lowercase letters, digits
+and single hyphens; enter only the part after `/forms/`. Duplicates and reserved
+paths are rejected. Published forms can also be renamed outside an active send.
+Existing invitations keep working through retained aliases. Deleted form addresses
+remain reserved to prevent an old invitation from reaching a different form.
