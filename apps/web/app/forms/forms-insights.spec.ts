@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formInsights, matchesSearch, questionStats } from "./forms-insights";
+import {
+  formInsights,
+  formParticipants,
+  matchesSearch,
+  questionStats,
+} from "./forms-insights";
 import { choicePreset, moveQuestion } from "./question-editor";
 import type { PortalForm, Results } from "./forms-client";
 
@@ -34,6 +39,54 @@ describe("form reporting and choice presets", () => {
     deliveries: [{ email: "c@example.test", status: "failed" }],
   } as unknown as Results;
 
+  it("includes recorded link visits and older responses outside the invitation list", () => {
+    const openedAt = "2026-12-03T08:00:00Z";
+    const historicalResponse = {
+      ...results.responses[0],
+      username: "past@example.test",
+    };
+    const sharedResults: Results = {
+      ...results,
+      activity: [
+        ...(results.activity ?? []),
+        { email: "A@EXAMPLE.TEST", openedAt, lastOpenedAt: openedAt },
+        {
+          email: "viewer@example.test",
+          openedAt,
+          lastOpenedAt: openedAt,
+          startedAt: openedAt,
+        },
+      ],
+      responses: [...results.responses, historicalResponse],
+    };
+    const participants = formParticipants(form, sharedResults);
+    expect(formInsights(form, sharedResults)).toMatchObject({
+      pending: 1,
+      inProgress: 2,
+    });
+    expect(participants).toHaveLength(5);
+    expect(
+      participants.find((row) => row.email === "a@example.test"),
+    ).toMatchObject({
+      invited: true,
+      activity: { openedAt },
+      response: results.responses[0],
+    });
+    expect(
+      participants.find((row) => row.email === "viewer@example.test"),
+    ).toMatchObject({
+      invited: false,
+      activity: { openedAt },
+      response: undefined,
+    });
+    expect(
+      participants.find((row) => row.email === "past@example.test"),
+    ).toMatchObject({
+      invited: false,
+      activity: undefined,
+      response: historicalResponse,
+    });
+  });
   it("matches all search terms regardless of accents or case", () => {
     expect(
       matchesSearch(

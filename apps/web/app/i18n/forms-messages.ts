@@ -124,6 +124,13 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   "Sending failures": "Errores de envío",
   "Score distribution": "Distribución de puntuaciones",
   "Search recipients": "Buscar destinatarios",
+  "Search participants": "Buscar participantes",
+  "Recorded openings": "Aperturas registradas",
+  "Outside the invitation list": "Fuera de la lista de invitaciones",
+  Participant: "Participante",
+  Invitation: "Invitación",
+  "An opening is recorded when a signed-in account loads the form. ISMS cannot identify members who never opened a link shared through a distribution list.":
+    "Se registra una apertura cuando una cuenta autenticada carga el formulario. ISMS no puede identificar a los miembros que nunca abrieron un enlace compartido mediante una lista de distribución.",
   "Response tracking": "Seguimiento de respuestas",
   "Exports follow the filters. Indicators and charts cover the entire form.":
     "Las exportaciones respetan los filtros. Los indicadores y gráficos abarcan todo el formulario.",
@@ -425,6 +432,13 @@ export const formsSlovakMessages: Readonly<Record<string, string>> = {
   "Sending failures": "Chyby odosielania",
   "Score distribution": "Rozdelenie skóre",
   "Search recipients": "Hľadať príjemcov",
+  "Search participants": "Hľadať účastníkov",
+  "Recorded openings": "Zaznamenané otvorenia",
+  "Outside the invitation list": "Mimo zoznamu pozvaných",
+  Participant: "Účastník",
+  Invitation: "Pozvánka",
+  "An opening is recorded when a signed-in account loads the form. ISMS cannot identify members who never opened a link shared through a distribution list.":
+    "Otvorenie sa zaznamená, keď prihlásený používateľ načíta formulár. ISMS nedokáže identifikovať členov, ktorí nikdy neotvorili odkaz zdieľaný prostredníctvom distribučného zoznamu.",
   "Response tracking": "Sledovanie odpovedí",
   "Exports follow the filters. Indicators and charts cover the entire form.":
     "Exporty rešpektujú filtre. Ukazovatele a grafy zahŕňajú celý formulár.",

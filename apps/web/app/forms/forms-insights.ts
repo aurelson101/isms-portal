@@ -28,6 +28,32 @@ export function questionStats(question: Question, results: Results) {
     })),
   };
 }
+export function formParticipants(form: PortalForm, results: Results) {
+  const identity = (value: string) => value.trim().toLowerCase();
+  const invited = new Set(form.recipients.map(identity));
+  const activity = new Map(
+    (results.activity ?? []).map((row) => [identity(row.email), row]),
+  );
+  const responses = new Map(
+    results.responses.map((row) => [identity(row.username), row]),
+  );
+  const deliveries = new Map(
+    results.deliveries.map((row) => [identity(row.email), row]),
+  );
+  const accounts = new Set([
+    ...invited,
+    ...activity.keys(),
+    ...responses.keys(),
+  ]);
+  return [...accounts].map((email) => ({
+    email,
+    invited: invited.has(email),
+    activity: activity.get(email),
+    response: responses.get(email),
+    delivery: deliveries.get(email),
+  }));
+}
+
 export function formInsights(form: PortalForm, results: Results) {
   const completed = new Set(
     results.responses.map((item) => item.username.toLowerCase()),
@@ -44,10 +70,7 @@ export function formInsights(form: PortalForm, results: Results) {
     pending: form.recipients.filter(
       (email) => !completed.has(email.toLowerCase()),
     ).length,
-    inProgress: form.recipients.filter(
-      (email) =>
-        started.has(email.toLowerCase()) && !completed.has(email.toLowerCase()),
-    ).length,
+    inProgress: [...started].filter((email) => !completed.has(email)).length,
     failed: results.deliveries.filter((item) => item.status === "failed")
       .length,
     scores: [0, 25, 50, 75].map((minimum, index) => ({

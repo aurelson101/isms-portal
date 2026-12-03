@@ -1,7 +1,12 @@
 "use client";
 import { FormFollowUp } from "./form-follow-up";
 import { useState } from "react";
-import { formInsights, matchesSearch, questionStats } from "./forms-insights";
+import {
+  formInsights,
+  formParticipants,
+  matchesSearch,
+  questionStats,
+} from "./forms-insights";
 import { translate } from "../i18n/translate";
 import type { FormLocale, PortalForm, Results } from "./forms-client";
 
@@ -25,26 +30,19 @@ export function FormsResults({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const insights = formInsights(form, results);
-  const response = (email: string) =>
-    results.responses.find(
-      (row) => row.username.toLowerCase() === email.toLowerCase(),
-    );
-  const delivery = (email: string) =>
-    results.deliveries.find(
-      (row) => row.email.toLowerCase() === email.toLowerCase(),
-    );
-  const recipients = form.recipients.filter(
-    (email) =>
-      matchesSearch(email, query) &&
+  const participants = formParticipants(form, results);
+  const rows = participants.filter(
+    (row) =>
+      matchesSearch(row.email, query) &&
       (filter === "all" ||
-        (filter === "completed"
-          ? Boolean(response(email))
-          : filter === "pending"
-            ? !response(email)
-            : delivery(email)?.status === "failed")),
+        (filter === "completed" && Boolean(row.response)) ||
+        (filter === "pending" && row.invited && !row.response) ||
+        (filter === "failed" && row.delivery?.status === "failed") ||
+        (filter === "opened" && Boolean(row.activity?.openedAt)) ||
+        (filter === "outside-invitations" && !row.invited)),
   );
-  const responses = results.responses.filter((row) =>
-    recipients.includes(row.username.toLowerCase()),
+  const responses = rows.flatMap(({ response }) =>
+    response ? [response] : [],
   );
   const answerText = (questionId: string, answer: string | string[]) =>
     Array.isArray(answer)
@@ -59,9 +57,10 @@ export function FormsResults({
       `"${String(value)
         .replace(/^\s*[=+@-]/u, "'$&")
         .replace(/"/gu, '""')}"`;
-    const rows = [
+    const summaryRows = [
       [
         "Email",
+        "Invitation list",
         "Opened",
         "Read confirmed",
         "Started",
@@ -69,19 +68,16 @@ export function FormsResults({
         "Score",
         "Maximum",
       ],
-      ...recipients.map((email) => {
-        const a = results.activity?.find((row) => row.email === email);
-        const r = results.responses.find((row) => row.username === email);
-        return [
-          email,
-          a?.openedAt ?? "",
-          a?.acknowledgedAt ?? "",
-          a?.startedAt ?? "",
-          r?.submittedAt ?? "",
-          r?.score ?? "",
-          r?.maximum ?? "",
-        ];
-      }),
+      ...rows.map(({ email, invited, activity: a, response: r }) => [
+        email,
+        invited ? "Yes" : "No",
+        a?.openedAt ?? "",
+        a?.acknowledgedAt ?? "",
+        a?.startedAt ?? "",
+        r?.submittedAt ?? "",
+        r?.score ?? "",
+        r?.maximum ?? "",
+      ]),
     ];
     const exported = detailed
       ? [
@@ -99,7 +95,7 @@ export function FormsResults({
             ]),
           ),
         ]
-      : rows;
+      : summaryRows;
     const href = URL.createObjectURL(
       new Blob(
         [
@@ -165,8 +161,8 @@ export function FormsResults({
       )}
       <p>
         {t(
-          "Une ouverture correspond au chargement du formulaire par un destinataire connecté. La lecture est une confirmation volontaire ; elle ne prouve pas une lecture complète ni l’ouverture de l’e-mail.",
-          "An opening records the form loading for a signed-in recipient. Reading is voluntarily confirmed; it does not prove complete reading or opening the email.",
+          "Une ouverture est enregistrée lorsqu’un compte connecté charge le formulaire. ISMS ne connaît pas les membres qui n’ont pas ouvert un lien partagé par une liste de distribution.",
+          "An opening is recorded when a signed-in account loads the form. ISMS cannot identify members who never opened a link shared through a distribution list.",
         )}
       </p>
       {results.responses.some((r) => r.maximum > 0) && (
@@ -190,7 +186,7 @@ export function FormsResults({
       )}
       <div className="form-toolbar forms-search-toolbar">
         <label>
-          {t("Rechercher un destinataire", "Search recipients")}
+          {t("Rechercher un participant", "Search participants")}
           <input
             type="search"
             value={query}
@@ -205,6 +201,12 @@ export function FormsResults({
             onChange={(e) => setFilter(e.target.value)}
           >
             <option value="all">{t("Tous", "All")}</option>
+            <option value="opened">
+              {t("Ouvertures enregistrées", "Recorded openings")}
+            </option>
+            <option value="outside-invitations">
+              {t("Hors liste d’invitation", "Outside the invitation list")}
+            </option>
             <option value="pending">
               {t("Sans réponse", "Awaiting response")}
             </option>
@@ -217,7 +219,7 @@ export function FormsResults({
           </select>
         </label>
         <span role="status">
-          {recipients.length} / {form.recipients.length}
+          {rows.length} / {participants.length}
         </span>
       </div>
       <p>
@@ -231,8 +233,8 @@ export function FormsResults({
           <thead>
             <tr>
               {[
-                t("Destinataire", "Recipient"),
-                t("Envoi", "Sending"),
+                t("Participant", "Participant"),
+                t("Invitation", "Invitation"),
                 t("Ouvert le", "Opened on"),
                 t("Lecture confirmée le", "Reading confirmed on"),
                 t("Réponse reçue", "Response received"),
@@ -243,7 +245,7 @@ export function FormsResults({
             </tr>
           </thead>
           <tbody>
-            {!recipients.length && (
+            {!rows.length && (
               <tr>
                 <td colSpan={6}>
                   {t(
@@ -253,38 +255,42 @@ export function FormsResults({
                 </td>
               </tr>
             )}
-            {recipients.map((email) => {
-              const d = results.deliveries.find((row) => row.email === email);
-              const r = results.responses.find((row) => row.username === email);
-              const a = results.activity?.find((row) => row.email === email);
-              return (
-                <tr key={email}>
-                  <td>{email}</td>
-                  <td>
-                    {d?.status === "accepted"
-                      ? t(
-                          "Accepté par Microsoft Graph",
-                          "Accepted by Microsoft Graph",
-                        )
-                      : d?.status === "failed"
+            {rows.map(
+              ({ email, invited, delivery: d, response: r, activity: a }) => {
+                return (
+                  <tr key={email}>
+                    <td>{email}</td>
+                    <td>
+                      {d?.status === "accepted"
                         ? t(
-                            "Échec : réessayez l’envoi",
-                            "Failed: retry sending",
+                            "Accepté par Microsoft Graph",
+                            "Accepted by Microsoft Graph",
                           )
-                        : d?.status === "sending"
+                        : d?.status === "failed"
                           ? t(
-                              "Envoi en cours / à vérifier",
-                              "Sending / check status",
+                              "Échec : réessayez l’envoi",
+                              "Failed: retry sending",
                             )
-                          : t("Non envoyé", "Not sent")}
-                  </td>
-                  <td>{date(a?.openedAt)}</td>
-                  <td>{date(a?.acknowledgedAt)}</td>
-                  <td>{date(r?.submittedAt)}</td>
-                  <td>{r ? `${r.score}/${r.maximum}` : "—"}</td>
-                </tr>
-              );
-            })}
+                          : d?.status === "sending"
+                            ? t(
+                                "Envoi en cours / à vérifier",
+                                "Sending / check status",
+                              )
+                            : invited
+                              ? t("Non envoyé", "Not sent")
+                              : t(
+                                  "Hors liste d’invitation",
+                                  "Outside the invitation list",
+                                )}
+                    </td>
+                    <td>{date(a?.openedAt)}</td>
+                    <td>{date(a?.acknowledgedAt)}</td>
+                    <td>{date(r?.submittedAt)}</td>
+                    <td>{r ? `${r.score}/${r.maximum}` : "—"}</td>
+                  </tr>
+                );
+              },
+            )}
           </tbody>
         </table>
       </div>
