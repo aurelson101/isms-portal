@@ -68,7 +68,13 @@ export type Submission = {
   }[];
 };
 export type Results = {
-  campaigns?: { id: string; name: string; opened: number; completed: number }[];
+  campaigns?: {
+    id: string;
+    name: string;
+    opened: number;
+    completed: number;
+    revokedAt?: string;
+  }[];
   responses: Submission[];
   deliveries: {
     email: string;

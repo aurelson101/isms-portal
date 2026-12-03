@@ -36,6 +36,7 @@ export function FormsResults({
   const [filter, setFilter] = useState("all");
   const [campaignName, setCampaignName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [campaignStatus, setCampaignStatus] = useState("");
   const campaignLink = (id: string) =>
     new URL(`/forms/${form.id}?campaign=${id}`, window.location.origin).href;
@@ -67,6 +68,42 @@ export function FormsResults({
       );
     } finally {
       setCreating(false);
+    }
+  };
+  const deactivateCampaign = async (id: string, remove: boolean) => {
+    const confirmed = window.confirm(
+      remove
+        ? t(
+            "Supprimer ce lien et ses statistiques de campagne ? Les réponses au questionnaire seront conservées.",
+            "Delete this link and its campaign statistics? Questionnaire responses will be kept.",
+          )
+        : t(
+            "Révoquer ce lien ? Ses statistiques seront conservées.",
+            "Revoke this link? Its statistics will be kept.",
+          ),
+    );
+    if (!confirmed) return;
+    setUpdating(true);
+    try {
+      await request(
+        `admin/forms/${form.id}/campaigns/${id}${remove ? "" : "/revoke"}`,
+        remove ? "DELETE" : "POST",
+      );
+      if (remove && filter === id) setFilter("all");
+      setCampaignStatus(
+        remove
+          ? t("Lien supprimé.", "Link deleted.")
+          : t("Lien révoqué.", "Link revoked."),
+      );
+      onRefresh?.();
+    } catch (error) {
+      setCampaignStatus(
+        error instanceof Error
+          ? error.message
+          : t("Modification impossible.", "Unable to update link."),
+      );
+    } finally {
+      setUpdating(false);
     }
   };
   const insights = formInsights(form, results);
@@ -228,12 +265,39 @@ export function FormsResults({
                     <td>{campaign.opened}</td>
                     <td>{campaign.completed}</td>
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => void copyCampaign(campaign.id)}
-                      >
-                        {t("Copier le lien", "Copy link")}
-                      </button>
+                      <div className="form-toolbar">
+                        {campaign.revokedAt ? (
+                          <span>{t("Révoqué", "Revoked")}</span>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={updating || busy}
+                              onClick={() => void copyCampaign(campaign.id)}
+                            >
+                              {t("Copier le lien", "Copy link")}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={updating || busy}
+                              onClick={() =>
+                                void deactivateCampaign(campaign.id, false)
+                              }
+                            >
+                              {t("Révoquer le lien", "Revoke link")}
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          disabled={updating || busy}
+                          onClick={() =>
+                            void deactivateCampaign(campaign.id, true)
+                          }
+                        >
+                          {t("Supprimer le lien", "Delete link")}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -134,6 +134,16 @@ export const formsSpanishMessages: Readonly<Record<string, string>> = {
   "Unable to create campaign.": "No se pudo crear la campaña.",
   "Campaign link": "Enlace de campaña",
   Campaign: "Campaña",
+  "Delete this link and its campaign statistics? Questionnaire responses will be kept.":
+    "¿Eliminar este enlace y sus estadísticas de campaña? Se conservarán las respuestas al cuestionario.",
+  "Revoke this link? Its statistics will be kept.":
+    "¿Revocar este enlace? Se conservarán sus estadísticas.",
+  "Link deleted.": "Enlace eliminado.",
+  "Link revoked.": "Enlace revocado.",
+  "Unable to update link.": "No se pudo actualizar el enlace.",
+  Revoked: "Revocado",
+  "Revoke link": "Revocar enlace",
+  "Delete link": "Eliminar enlace",
   "Recorded openings": "Aperturas registradas",
   "Outside the invitation list": "Fuera de la lista de invitaciones",
   Participant: "Participante",
@@ -451,6 +461,16 @@ export const formsSlovakMessages: Readonly<Record<string, string>> = {
   "Unable to create campaign.": "Kampaň sa nepodarilo vytvoriť.",
   "Campaign link": "Odkaz kampane",
   Campaign: "Kampaň",
+  "Delete this link and its campaign statistics? Questionnaire responses will be kept.":
+    "Odstrániť tento odkaz a štatistiky kampane? Odpovede na dotazník zostanú zachované.",
+  "Revoke this link? Its statistics will be kept.":
+    "Zrušiť platnosť tohto odkazu? Štatistiky zostanú zachované.",
+  "Link deleted.": "Odkaz bol odstránený.",
+  "Link revoked.": "Platnosť odkazu bola zrušená.",
+  "Unable to update link.": "Odkaz sa nepodarilo aktualizovať.",
+  Revoked: "Zrušený",
+  "Revoke link": "Zrušiť platnosť odkazu",
+  "Delete link": "Odstrániť odkaz",
   "Recorded openings": "Zaznamenané otvorenia",
   "Outside the invitation list": "Mimo zoznamu pozvaných",
   Participant: "Účastník",

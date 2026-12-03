@@ -25,6 +25,9 @@ type Participant = {
     answers: Record<string, string | string[]>;
   } | null;
 };
+const currentCampaign = () =>
+  new URLSearchParams(location.search).get("campaign");
+
 export default function FormResponsePage({
   params,
 }: {
@@ -47,14 +50,17 @@ export default function FormResponsePage({
   }, [completed]);
   useEffect(() => {
     let active = true;
-    request<Participant>(`forms/${id}?locale=${selected ?? locale}`)
+    const campaign = currentCampaign();
+    const query = new URLSearchParams({ locale: selected ?? locale });
+    if (campaign !== null) query.set("campaign", campaign);
+    request<Participant>(`forms/${id}?${query}`)
       .then((value) => {
         if (active) {
           setData(value);
           setError("");
           void request(`forms/${id}/activity`, "POST", {
             event: "opened",
-            campaign: new URLSearchParams(location.search).get("campaign"),
+            campaign,
           }).catch(() => undefined);
         }
       })
@@ -119,12 +125,16 @@ export default function FormResponsePage({
                   await request(`forms/${id}/draft`, "PUT", {
                     locale: data.locale,
                     answers,
+                    campaign: currentCampaign(),
                   });
                 }
               : undefined
           }
           onActivity={async (event) => {
-            await request(`forms/${id}/activity`, "POST", { event });
+            await request(`forms/${id}/activity`, "POST", {
+              event,
+              campaign: currentCampaign(),
+            });
           }}
           closed={data.status === "closed"}
           onSubmit={async (answers) => {
@@ -134,7 +144,7 @@ export default function FormResponsePage({
               {
                 locale: data.locale,
                 answers,
-                campaign: new URLSearchParams(location.search).get("campaign"),
+                campaign: currentCampaign(),
               },
             );
             focusOnCompletion.current = true;

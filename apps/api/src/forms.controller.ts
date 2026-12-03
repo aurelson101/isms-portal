@@ -5,6 +5,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -181,6 +182,36 @@ export class FormsAdminController {
     );
     return campaign;
   }
+  @Post(":id/campaigns/:campaign/revoke")
+  async revokeCampaign(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Param("campaign", new ParseUUIDPipe({ version: "4" })) campaign: string,
+  ) {
+    const result = await this.forms.deactivateCampaign(id, campaign, false);
+    await this.audit.record(
+      req,
+      "form.campaign.revoke",
+      `form:${id}/campaign:${campaign}`,
+      "success",
+    );
+    return result;
+  }
+  @Delete(":id/campaigns/:campaign")
+  async deleteCampaign(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Param("campaign", new ParseUUIDPipe({ version: "4" })) campaign: string,
+  ) {
+    const result = await this.forms.deactivateCampaign(id, campaign, true);
+    await this.audit.record(
+      req,
+      "form.campaign.delete",
+      `form:${id}/campaign:${campaign}`,
+      "success",
+    );
+    return result;
+  }
   @Get(":id/results") results(@Param("id") id: string) {
     return this.forms.results(id);
   }
@@ -255,12 +286,20 @@ export class FormsParticipantController {
   ownResponse(@Req() req: IsmsRequest, @Param("id") id: string) {
     return this.forms.ownResponse(id, req.identity.username);
   }
-  @Get(":id") get(
+  @Get(":id")
+  @Header("Cache-Control", "private, no-store")
+  get(
     @Req() req: IsmsRequest,
     @Param("id") id: string,
     @Query("locale") selected?: string,
+    @Query("campaign") campaign?: string,
   ) {
-    return this.forms.participant(id, req.identity.username, selected);
+    return this.forms.participant(
+      id,
+      req.identity.username,
+      selected,
+      campaign,
+    );
   }
   @Put(":id/draft") saveDraft(
     @Req() req: IsmsRequest,

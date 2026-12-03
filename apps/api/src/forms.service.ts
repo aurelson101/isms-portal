@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  GoneException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -33,7 +34,7 @@ type Delivery = {
   at: string;
 };
 type Store = Prisma.TransactionClient | PrismaService;
-type Campaign = { id: string; name: string };
+type Campaign = { id: string; name: string; revokedAt?: string };
 type Activity = {
   campaignIds?: string[];
   email: string;
@@ -352,7 +353,11 @@ export class FormsService {
       });
       const existing = rows
         .map((row) => row.value as unknown as Campaign)
-        .find((campaign) => campaign.name.toLowerCase() === name.toLowerCase());
+        .find(
+          (campaign) =>
+            !campaign.revokedAt &&
+            campaign.name.toLowerCase() === name.toLowerCase(),
+        );
       if (existing) return existing;
       if (rows.length >= 50)
         throw new ConflictException("Campaign limit reached");
@@ -361,16 +366,38 @@ export class FormsService {
       return campaign;
     });
   }
+  async deactivateCampaign(id: string, campaign: string, remove: boolean) {
+    const form = await this.read(id);
+    const key = `forms.campaign.${form.id}.${campaign}`;
+    await this.locked(form.id, async (db) => {
+      const row = await db.applicationSetting.findUnique({ where: { key } });
+      if (!row) return;
+      if (remove) {
+        await db.applicationSetting.deleteMany({ where: { key } });
+      } else {
+        const value = row.value as unknown as Campaign;
+        if (!value.revokedAt)
+          await this.put(db, key, {
+            ...value,
+            revokedAt: new Date().toISOString(),
+          });
+      }
+    });
+    return { ok: true };
+  }
   private async campaignId(db: Store, id: string, value: unknown) {
+    if (value === undefined || value === null) return undefined;
     if (
       typeof value !== "string" ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(value)
     )
-      return undefined;
+      throw new GoneException("Campaign link is no longer available");
     const row = await db.applicationSetting.findUnique({
       where: { key: `forms.campaign.${id}.${value}` },
     });
-    return row ? value : undefined;
+    if (!row || (row.value as unknown as Campaign).revokedAt)
+      throw new GoneException("Campaign link is no longer available");
+    return value;
   }
   async results(id: string) {
     const f = await this.read(id);
@@ -671,10 +698,8 @@ export class FormsService {
       const row = await db.applicationSetting.findUnique({ where: { key } });
       const previous = row?.value as unknown as Activity | undefined;
       const now = new Date().toISOString();
-      const campaignId =
-        event === "opened"
-          ? await this.campaignId(db, f.id, campaign)
-          : undefined;
+      const activeCampaign = await this.campaignId(db, f.id, campaign);
+      const campaignId = event === "opened" ? activeCampaign : undefined;
       const campaignIds = previous?.campaignIds ?? [];
       const next: Activity = {
         ...(campaignId && !campaignIds.includes(campaignId)
@@ -768,11 +793,17 @@ export class FormsService {
     };
   }
 
-  async participant(id: string, username: string, requested?: string) {
+  async participant(
+    id: string,
+    username: string,
+    requested?: string,
+    campaign?: string,
+  ) {
     const f = await this.read(id);
     const user = username.trim().toLowerCase();
     this.authorize(f, user);
     id = f.id;
+    await this.campaignId(this.prisma, id, campaign);
     const previous = await this.prisma.applicationSetting.findUnique({
       where: { key: `forms.response.${id}.${hash(user)}` },
     });
@@ -999,6 +1030,7 @@ export class FormsService {
     return this.locked(original.id, async (db) => {
       const f = await this.read(original.id, db);
       this.authorize(f, username);
+      await this.campaignId(db, f.id, body.campaign);
       if (!f.settings?.saveProgress || f.status !== "published" || expired(f))
         throw new ConflictException("Progress saving unavailable");
       if (locale(body.locale) !== f.source)

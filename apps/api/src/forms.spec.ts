@@ -67,12 +67,16 @@ function setup() {
         async ({
           where,
         }: {
-          where: { OR: { key: string | { startsWith: string } }[] };
+          where: {
+            key?: string;
+            OR?: { key: string | { startsWith: string } }[];
+          };
         }) => {
           let count = 0;
           for (const [key] of rows)
             if (
-              where.OR.some((clause) =>
+              key === where.key ||
+              where.OR?.some((clause) =>
                 typeof clause.key === "string"
                   ? key === clause.key
                   : key.startsWith(clause.key.startsWith),
@@ -333,7 +337,10 @@ describe("form management, tracking and schedules", () => {
     await service.activity(f.id, account, "opened", first.id);
     await service.activity(f.id, account, "opened", first.id);
     await service.activity(f.id, account, "opened", second.id);
-    await service.activity(f.id, "person@example.test", "opened", "unknown");
+    await expect(
+      service.activity(f.id, "person@example.test", "opened", "unknown"),
+    ).rejects.toMatchObject({ status: 410 });
+    await service.activity(f.id, "person@example.test", "opened");
     await service.submit(f.id, account, {
       locale: f.source,
       answers: { q1: ["b"] },
@@ -345,6 +352,39 @@ describe("form management, tracking and schedules", () => {
       { ...first, opened: 1, completed: 0 },
       { ...second, opened: 1, completed: 1 },
     ]);
+  });
+  it("invalidates a revoked or deleted campaign URL while preserving questionnaire results", async () => {
+    const { service } = setup();
+    const f = await service.save(draft(), "admin");
+    await service.status(f.id, f.revision, "published");
+    const c = await service.createCampaign(f.id, "Newsletter");
+    const user = "reader@example.test";
+    await expect(
+      service.participant(f.id, user, f.source, c.id),
+    ).resolves.toMatchObject({ id: f.id });
+    await service.activity(f.id, user, "opened", c.id);
+    await service.deactivateCampaign(f.id, c.id, false);
+    await expect(
+      service.participant(f.id, user, f.source, c.id),
+    ).rejects.toMatchObject({ status: 410 });
+    await expect(
+      service.activity(f.id, user, "read", c.id),
+    ).rejects.toMatchObject({ status: 410 });
+    const submission = { locale: f.source, answers: { q1: ["b"] } };
+    await expect(
+      service.submit(f.id, user, { ...submission, campaign: c.id }),
+    ).rejects.toMatchObject({ status: 410 });
+    expect((await service.results(f.id)).campaigns).toMatchObject([
+      { ...c, opened: 1, revokedAt: expect.any(String) },
+    ]);
+    await service.deactivateCampaign(f.id, c.id, true);
+    await expect(
+      service.participant(f.id, user, f.source, c.id),
+    ).rejects.toMatchObject({ status: 410 });
+    await service.submit(f.id, user, submission);
+    const results = await service.results(f.id);
+    expect(results.campaigns).toEqual([]);
+    expect(results.stats).toMatchObject({ opened: 1, completed: 1 });
   });
   it("archives retain responses, restore closed and delete only their own data", async () => {
     const { service, rows } = setup();
