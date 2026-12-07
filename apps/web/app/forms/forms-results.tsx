@@ -2,6 +2,7 @@
 import { FormFollowUp } from "./form-follow-up";
 import { useState } from "react";
 import {
+  campaignParticipants,
   formInsights,
   formParticipants,
   matchesSearch,
@@ -108,17 +109,20 @@ export function FormsResults({
   };
   const insights = formInsights(form, results);
   const participants = formParticipants(form, results);
-  const rows = participants.filter(
+  const campaign = results.campaigns?.find((item) => item.id === filter);
+  const campaignRows = campaign
+    ? campaignParticipants(participants, campaign.id)
+    : null;
+  const rows = (campaignRows ?? participants).filter(
     (row) =>
       matchesSearch(row.email, query) &&
-      (filter === "all" ||
+      (campaign ||
+        filter === "all" ||
         (filter === "completed" && Boolean(row.response)) ||
         (filter === "pending" && row.invited && !row.response) ||
         (filter === "failed" && row.delivery?.status === "failed") ||
         (filter === "opened" && Boolean(row.activity?.openedAt)) ||
-        (filter === "outside-invitations" && !row.invited) ||
-        row.activity?.campaignIds?.includes(filter) ||
-        row.response?.campaignId === filter),
+        (filter === "outside-invitations" && !row.invited)),
   );
   const responses = rows.flatMap(({ response }) =>
     response ? [response] : [],
@@ -140,23 +144,26 @@ export function FormsResults({
       [
         "Email",
         "Invitation list",
-        "Opened",
+        campaign ? "Opened in campaign" : "Opened",
         "Read confirmed",
         "Started",
         "Submitted",
         "Score",
         "Maximum",
       ],
-      ...rows.map(({ email, invited, activity: a, response: r }) => [
-        email,
-        invited ? "Yes" : "No",
-        a?.openedAt ?? "",
-        a?.acknowledgedAt ?? "",
-        a?.startedAt ?? "",
-        r?.submittedAt ?? "",
-        r?.score ?? "",
-        r?.maximum ?? "",
-      ]),
+      ...rows.map((row) => {
+        const { email, invited, activity: a, response: r } = row;
+        return [
+          email,
+          invited ? "Yes" : "No",
+          "opened" in row ? (row.opened ? "Yes" : "No") : (a?.openedAt ?? ""),
+          a?.acknowledgedAt ?? "",
+          a?.startedAt ?? "",
+          r?.submittedAt ?? "",
+          r?.score ?? "",
+          r?.maximum ?? "",
+        ];
+      }),
     ];
     const exported = detailed
       ? [
@@ -418,7 +425,9 @@ export function FormsResults({
               {[
                 t("Participant", "Participant"),
                 t("Invitation", "Invitation"),
-                t("Ouvert le", "Opened on"),
+                campaign
+                  ? t("Ouvertures enregistrées", "Recorded openings")
+                  : t("Ouvert le", "Opened on"),
                 t("Lecture confirmée le", "Reading confirmed on"),
                 t("Réponse reçue", "Response received"),
                 t("Score", "Score"),
@@ -438,42 +447,53 @@ export function FormsResults({
                 </td>
               </tr>
             )}
-            {rows.map(
-              ({ email, invited, delivery: d, response: r, activity: a }) => {
-                return (
-                  <tr key={email}>
-                    <td>{email}</td>
-                    <td>
-                      {d?.status === "accepted"
+            {rows.map((row) => {
+              const {
+                email,
+                invited,
+                delivery: d,
+                response: r,
+                activity: a,
+              } = row;
+              return (
+                <tr key={email}>
+                  <td>{email}</td>
+                  <td>
+                    {d?.status === "accepted"
+                      ? t(
+                          "Accepté par Microsoft Graph",
+                          "Accepted by Microsoft Graph",
+                        )
+                      : d?.status === "failed"
                         ? t(
-                            "Accepté par Microsoft Graph",
-                            "Accepted by Microsoft Graph",
+                            "Échec : réessayez l’envoi",
+                            "Failed: retry sending",
                           )
-                        : d?.status === "failed"
+                        : d?.status === "sending"
                           ? t(
-                              "Échec : réessayez l’envoi",
-                              "Failed: retry sending",
+                              "Envoi en cours / à vérifier",
+                              "Sending / check status",
                             )
-                          : d?.status === "sending"
-                            ? t(
-                                "Envoi en cours / à vérifier",
-                                "Sending / check status",
-                              )
-                            : invited
-                              ? t("Non envoyé", "Not sent")
-                              : t(
-                                  "Hors liste d’invitation",
-                                  "Outside the invitation list",
-                                )}
-                    </td>
-                    <td>{date(a?.openedAt)}</td>
-                    <td>{date(a?.acknowledgedAt)}</td>
-                    <td>{date(r?.submittedAt)}</td>
-                    <td>{r ? `${r.score}/${r.maximum}` : "—"}</td>
-                  </tr>
-                );
-              },
-            )}
+                          : invited
+                            ? t("Non envoyé", "Not sent")
+                            : t(
+                                "Hors liste d’invitation",
+                                "Outside the invitation list",
+                              )}
+                  </td>
+                  <td>
+                    {"opened" in row
+                      ? row.opened
+                        ? t("Oui", "Yes")
+                        : "—"
+                      : date(a?.openedAt)}
+                  </td>
+                  <td>{date(a?.acknowledgedAt)}</td>
+                  <td>{date(r?.submittedAt)}</td>
+                  <td>{r ? `${r.score}/${r.maximum}` : "—"}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -54,6 +54,20 @@ export function formParticipants(form: PortalForm, results: Results) {
   }));
 }
 
+export function campaignParticipants(
+  participants: ReturnType<typeof formParticipants>,
+  campaignId: string,
+) {
+  return participants.flatMap((row) => {
+    const opened = row.activity?.campaignIds?.includes(campaignId) ?? false;
+    const response =
+      row.response?.campaignId === campaignId ? row.response : undefined;
+    return opened || response
+      ? [{ ...row, activity: undefined, response, opened }]
+      : [];
+  });
+}
+
 export function formInsights(form: PortalForm, results: Results) {
   const completed = new Set(
     results.responses.map((item) => item.username.toLowerCase()),

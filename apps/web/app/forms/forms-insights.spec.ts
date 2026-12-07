@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  campaignParticipants,
   formInsights,
   formParticipants,
   matchesSearch,
@@ -86,6 +87,39 @@ describe("form reporting and choice presets", () => {
       activity: undefined,
       response: historicalResponse,
     });
+  });
+  it("excludes a response and generic timestamps when filtering a different campaign", () => {
+    const openedAt = "2026-12-03T08:00:00Z";
+    const response = { ...results.responses[0], campaignId: "campaign-b" };
+    const participants = formParticipants(form, {
+      ...results,
+      responses: [response],
+      activity: [
+        {
+          email: response.username,
+          openedAt,
+          lastOpenedAt: openedAt,
+          startedAt: openedAt,
+          campaignIds: ["campaign-a"],
+        },
+      ],
+    });
+    expect(campaignParticipants(participants, "campaign-a")).toMatchObject([
+      {
+        email: response.username,
+        opened: true,
+        activity: undefined,
+        response: undefined,
+      },
+    ]);
+    expect(campaignParticipants(participants, "campaign-b")).toMatchObject([
+      {
+        email: response.username,
+        opened: false,
+        activity: undefined,
+        response,
+      },
+    ]);
   });
   it("matches all search terms regardless of accents or case", () => {
     expect(
