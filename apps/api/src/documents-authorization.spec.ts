@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+import { validateHeaderValue } from "node:http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "./prisma.service";
 import type { AuthorizationService, Permission } from "./authorization.service";
@@ -8,6 +10,7 @@ const general = { id: "space-general", slug: "general" };
 const itSpace = { id: "space-it", slug: "it" };
 
 describe("DocumentsController ACL scoping", () => {
+  const getObject = vi.fn();
   const auditRecord = vi.fn().mockResolvedValue(undefined);
   const count = vi.fn().mockResolvedValue(0);
   const findMany = vi.fn().mockResolvedValue([]);
@@ -65,7 +68,7 @@ describe("DocumentsController ACL scoping", () => {
   const controller = new DocumentsController(
     prisma,
     authorization,
-    {} as never,
+    { getObject } as never,
     {} as never,
     { record: auditRecord } as never,
     {} as never,
@@ -136,6 +139,54 @@ describe("DocumentsController ACL scoping", () => {
         controller[permission](request, {} as never, "pdf-1", "en"),
       ).rejects.toThrow();
       expect(upsertActivity).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["preview", "download"] as const)(
+    "serves Unicode names safely and disables caching for %s",
+    async (permission) => {
+      const source = new EventEmitter();
+      const pipe = vi.fn();
+      getObject.mockResolvedValueOnce(Object.assign(source, { pipe }));
+      const file = {
+        originalName: "Revízia – 分類.pdf",
+        objectKey: "file",
+        size: 12n,
+        mimeType: "application/pdf",
+        scans: [{ status: "CLEAN" }],
+      };
+      findFirst.mockResolvedValue({
+        id: "pdf-1",
+        spaceId: general.id,
+        status: "PUBLISHED",
+        versions: [{ storedFile: file }],
+      });
+      can.mockResolvedValue(true);
+      const setHeader = vi.fn(validateHeaderValue);
+      const removeHeader = vi.fn();
+      const json = vi.fn();
+      const status = vi.fn().mockReturnValue({ json });
+      const response = { setHeader, removeHeader, status };
+      await controller[permission](request, response as never, "pdf-1", "en");
+      expect(setHeader).toHaveBeenCalledWith(
+        "Content-Disposition",
+        `${permission === "preview" ? "inline" : "attachment"}; filename="Rev_zia _ __.pdf"; filename*=UTF-8''Rev%C3%ADzia%20%E2%80%93%20%E5%88%86%E9%A1%9E.pdf`,
+      );
+      expect(setHeader).toHaveBeenCalledWith(
+        "Cache-Control",
+        "private, no-store",
+      );
+      expect(pipe).toHaveBeenCalledWith(response);
+      source.emit("error", new Error("Unavailable"));
+      expect(removeHeader.mock.calls.flat()).toEqual([
+        "Content-Disposition",
+        "Content-Length",
+        "Content-Type",
+      ]);
+      expect(status).toHaveBeenCalledWith(502);
+      expect(json).toHaveBeenCalledWith({
+        message: "Stored file is unavailable",
+      });
     },
   );
 

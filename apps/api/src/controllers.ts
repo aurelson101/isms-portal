@@ -2161,7 +2161,24 @@ export class DocumentsController {
         action: permission,
       },
     });
-    const safeName = basename(storedFile.originalName).replace(/[\r\n"]/g, "_");
+    const safeName =
+      basename(storedFile.originalName.replaceAll("\\", "/")).replace(
+        /[\x00-\x1f\x7f]/gu,
+        "_",
+      ) || "document";
+    const fallbackName = safeName.replace(/[^\x20-\x7e]|["%]/gu, "_");
+    const utf8Name = encodeURIComponent(safeName).replace(
+      /['()*]/gu,
+      (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+    const disposition = `${inline ? "inline" : "attachment"}; filename="${fallbackName}"; filename*=UTF-8''${utf8Name}`;
+    const setFileHeaders = (length: string) => {
+      response.setHeader("Content-Type", storedFile.mimeType);
+      response.setHeader("Content-Length", length);
+      response.setHeader("Content-Disposition", disposition);
+      response.setHeader("Cache-Control", "private, no-store");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+    };
     if (inline && isMipObjectKey(storedFile.objectKey)) {
       if (storedFile.size > BigInt(50 * 1024 * 1024))
         throw new BadRequestException("Protected file is too large");
@@ -2187,15 +2204,8 @@ export class DocumentsController {
             { locale },
             { notify: false },
           );
-          response.setHeader("Content-Type", storedFile.mimeType);
-          response.setHeader("Content-Length", String(plain.length));
-          response.setHeader(
-            "Content-Disposition",
-            `inline; filename="${safeName}"`,
-          );
-          response.setHeader("Cache-Control", "private, no-store");
+          setFileHeaders(String(plain.length));
           response.setHeader("Pragma", "no-cache");
-          response.setHeader("X-Content-Type-Options", "nosniff");
           const content = plain;
           await new Promise<void>((resolve) => {
             const finish = () => {
@@ -2232,13 +2242,6 @@ export class DocumentsController {
         }
       });
     }
-    response.setHeader("Content-Type", storedFile.mimeType);
-    response.setHeader("Content-Length", storedFile.size.toString());
-    response.setHeader(
-      "Content-Disposition",
-      `${inline ? "inline" : "attachment"}; filename="${safeName}"`,
-    );
-    response.setHeader("X-Content-Type-Options", "nosniff");
     if (!inline) {
       await this.prisma.document.update({
         where: { id },
@@ -2255,10 +2258,16 @@ export class DocumentsController {
     }
     const stream = await this.storage.getObject(storedFile.objectKey);
     stream.on("error", () => {
-      if (!response.headersSent)
-        response.status(502).json({ message: "Stored file is unavailable" });
-      else response.destroy();
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.removeHeader("Content-Disposition");
+      response.removeHeader("Content-Length");
+      response.removeHeader("Content-Type");
+      response.status(502).json({ message: "Stored file is unavailable" });
     });
+    setFileHeaders(storedFile.size.toString());
     stream.pipe(response);
   }
 
