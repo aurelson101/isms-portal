@@ -365,6 +365,45 @@ describe("optional GED metadata management", () => {
       prisma.document.findMany.mock.calls[0][0].where.AND[0].OR[0],
     ).toMatchObject({ spaceId: "space" });
   });
+  it("scopes the SharePoint report and rejects invalid destinations before requesting them", async () => {
+    const { controller, prisma } = fixture();
+    prisma.document.findMany.mockResolvedValue([
+      {
+        id: "1",
+        externalUrl: "https://tenant.sharepoint.com.example.test/file",
+        translations: [{ title: "Invalid host" }],
+      },
+      {
+        id: "2",
+        externalUrl: "https://tenant.sharepoint.com:8443/file",
+        translations: [],
+      },
+    ] as never);
+    expect(await controller.sharePointLinks(req, "previous")).toEqual({
+      items: [
+        { id: "1", title: "Invalid host", status: "unsupported" },
+        { id: "2", title: "2", status: "invalid" },
+      ],
+      next: null,
+    });
+    expect(prisma.document.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: { gt: "previous" },
+          AND: [
+            {
+              OR: [
+                {
+                  spaceId: "space",
+                  OR: [{ categoryId: { in: ["allowed-category"] } }],
+                },
+              ],
+            },
+          ],
+        }),
+      }),
+    );
+  });
   it("counts quality only inside the editor's category scopes", async () => {
     const { controller, prisma } = fixture();
     await controller.quality(req);

@@ -509,7 +509,11 @@ describe("DocumentsController ACL scoping", () => {
       "true",
     );
     const sql = queryRaw.mock.calls[0][0];
-    expect(sql.sql).toContain("jsonb_each_text(document.metadata)");
+    expect(sql.sql).toContain(
+      "jsonb_each_text(CASE WHEN jsonb_typeof(document.metadata)",
+    );
+    expect(sql.sql).toContain('file."purgedAt" IS NULL');
+    expect(sql.sql).toContain("named_share.allowed OR FALSE");
     expect(sql.sql).not.toContain("POL-001");
     expect(sql.values).toContain("%POL-001%");
     expect(count).toHaveBeenCalledWith({

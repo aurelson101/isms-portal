@@ -5,7 +5,7 @@ import {
   applyDocumentType,
   assertDocumentTypeComplete,
 } from "./document-types";
-import { lockedByOther } from "./ged.controller";
+import { GedDocumentsController, lockedByOther } from "./ged.controller";
 import { promoteLatestToMajor, versionLabel } from "./version-label";
 import { loadTimestampConfig, timestampSettings } from "./ged-settings";
 import { extractDocumentText } from "./document-diff";
@@ -303,5 +303,72 @@ describe("additional formats", () => {
     await expect(extractDocumentText(pptx, ".pptx")).resolves.toMatchObject({
       text: "First & title\nSecond",
     });
+  });
+});
+
+describe("version comparison", () => {
+  it("requires preview permission and compares an older version with the current one in its language", async () => {
+    const versions = vi.fn();
+    const can = vi
+      .fn()
+      .mockImplementation((_groups, _space, permission) =>
+        Promise.resolve(permission !== "preview"),
+      );
+    const controller = new GedDocumentsController(
+      {
+        document: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({
+              id: "doc",
+              spaceId: "space",
+              categoryId: null,
+              status: "PUBLISHED",
+            }),
+        },
+        documentVersion: { findFirst: versions },
+      } as never,
+      { can } as never,
+      {} as never,
+    );
+    const req = { identity: { groups: [] } } as never;
+    await expect(
+      controller.compareVersion(req, "doc", "older"),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(versions).not.toHaveBeenCalled();
+    can.mockResolvedValue(true);
+    const older = {
+      locale: "fr",
+      version: 1,
+      versionMajor: 1,
+      versionMinor: 0,
+      content: { status: "DONE", text: "same\nold" },
+      storedFile: {
+        originalName: "old.pdf",
+        sha256: "before",
+        scans: [{ status: "CLEAN" }],
+      },
+    };
+    versions
+      .mockResolvedValueOnce(older)
+      .mockResolvedValueOnce({
+        ...older,
+        version: 2,
+        versionMajor: 2,
+        content: { status: "DONE", text: "same\nnew" },
+        storedFile: { ...older.storedFile, sha256: "after" },
+      });
+    await expect(
+      controller.compareVersion(req, "doc", "older"),
+    ).resolves.toMatchObject({
+      sameFile: false,
+      previous: { label: "1.0" },
+      current: { label: "2.0" },
+      diff: { added: ["new"], removed: ["old"], truncated: false },
+    });
+    expect(versions).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ where: { documentId: "doc", locale: "fr" } }),
+    );
   });
 });

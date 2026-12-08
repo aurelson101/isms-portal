@@ -6,6 +6,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  Header,
   NotFoundException,
   Param,
   Post,
@@ -23,6 +24,7 @@ import {
   Min,
   MinLength,
 } from "class-validator";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "./prisma.service";
 import { AuthorizationService, type Permission } from "./authorization.service";
 import { AuditService } from "./audit.service";
@@ -344,34 +346,48 @@ export class GedDocumentsController {
       throw new BadRequestException("Unknown document version");
     const text = body.body.trim();
     if (!text) throw new BadRequestException("A comment is required");
-    const [comment, event] = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.documentComment.create({
-        data: {
-          documentId: id,
-          versionId: body.versionId ?? null,
-          page: body.page ?? null,
-          author: req.identity.username,
-          body: text,
+    const [comment, event] = await this.prisma
+      .$transaction(
+        async (tx) => {
+          const created = await tx.documentComment.create({
+            data: {
+              documentId: id,
+              versionId: body.versionId ?? null,
+              page: body.page ?? null,
+              author: req.identity.username,
+              body: text,
+            },
+          });
+          await notifySubscribers(
+            tx,
+            id,
+            req.identity.username,
+            "Nouveau commentaire",
+            `${req.identity.displayName || req.identity.username} a commenté`,
+          );
+          const audit = await persistAudit(
+            tx,
+            req,
+            "document.comment.create",
+            `document:${id}`,
+            "success",
+            { commentId: created.id, page: created.page },
+            false,
+          );
+          return [created, audit] as const;
         },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      )
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          ["P2002", "P2034"].includes(error.code)
+        )
+          throw new ConflictException(
+            "The document changed. Refresh the version history and try again.",
+          );
+        throw error;
       });
-      await notifySubscribers(
-        tx,
-        id,
-        req.identity.username,
-        "Nouveau commentaire",
-        `${req.identity.displayName || req.identity.username} a commenté`,
-      );
-      const audit = await persistAudit(
-        tx,
-        req,
-        "document.comment.create",
-        `document:${id}`,
-        "success",
-        { commentId: created.id, page: created.page },
-        false,
-      );
-      return [created, audit] as const;
-    });
     await this.audit.committed(event);
     return { ...comment, canDelete: true };
   }
@@ -551,6 +567,106 @@ export class GedDocumentsController {
     return { unlocked: true };
   }
 
+  @Get(":id/versions/:versionId/compare")
+  @Header("Cache-Control", "private, no-store")
+  async compareVersion(
+    @Req() req: IsmsRequest,
+    @Param("id") id: string,
+    @Param("versionId") versionId: string,
+  ) {
+    const document = await this.requireEditable(req, id);
+    if (!(await this.can(req, document, "preview")))
+      throw new NotFoundException();
+    const select = {
+      locale: true,
+      version: true,
+      versionMajor: true,
+      versionMinor: true,
+      changeSummary: true,
+      content: { select: { status: true, text: true } },
+      storedFile: {
+        select: {
+          originalName: true,
+          sha256: true,
+          purgedAt: true,
+          scans: {
+            orderBy: { scannedAt: "desc" as const },
+            take: 1,
+            select: { status: true },
+          },
+        },
+      },
+    };
+    const source = await this.prisma.documentVersion.findFirst({
+      where: { id: versionId, documentId: id },
+      select,
+    });
+    if (!source) throw new NotFoundException();
+    const current = await this.prisma.documentVersion.findFirst({
+      where: { documentId: id, locale: source.locale },
+      orderBy: { version: "desc" },
+      select,
+    });
+    if (!current) throw new NotFoundException();
+    const info = (version: typeof source) => ({
+      label: versionLabel(version),
+      fileName: version.storedFile.originalName,
+      summary: version.changeSummary,
+    });
+    const availableText = (version: typeof source) =>
+      version.content?.status === "DONE" &&
+      !version.storedFile.purgedAt &&
+      version.storedFile.scans[0]?.status === "CLEAN"
+        ? version.content.text?.trim() || null
+        : null;
+    const before = availableText(source);
+    const after = availableText(current);
+    let diff = null;
+    if (before !== null && after !== null) {
+      const sample = (value: string) =>
+        value
+          .slice(0, 100000)
+          .split(/\r?\n/u)
+          .map((line) => line.trim())
+          .filter(Boolean);
+      const previous = sample(before);
+      const next = sample(after);
+      const unmatched = (left: string[], right: string[]) => {
+        const counts = new Map<string, number>();
+        for (const line of right) counts.set(line, (counts.get(line) ?? 0) + 1);
+        const lines: string[] = [];
+        let truncated = false;
+        for (const line of left) {
+          const count = counts.get(line) ?? 0;
+          if (count) counts.set(line, count - 1);
+          else if (lines.length < 20) {
+            lines.push(line.slice(0, 500));
+            truncated ||= line.length > 500;
+          } else truncated = true;
+        }
+        return { lines, truncated };
+      };
+      const added = unmatched(next, previous);
+      const removed = unmatched(previous, next);
+      diff = {
+        equal: before === after,
+        added: added.lines,
+        removed: removed.lines,
+        truncated:
+          before.length > 100000 ||
+          after.length > 100000 ||
+          added.truncated ||
+          removed.truncated,
+      };
+    }
+    return {
+      previous: info(source),
+      current: info(current),
+      sameFile: source.storedFile.sha256 === current.storedFile.sha256,
+      diff,
+    };
+  }
+
   @Post(":id/versions/:versionId/restore")
   async restoreVersion(
     @Req() req: IsmsRequest,
@@ -559,23 +675,29 @@ export class GedDocumentsController {
     @Body() body: RestoreVersionDto,
   ) {
     await this.requireEditable(req, id);
-    await assertNotLockedByOther(this.prisma, id, req.identity.username);
-    const source = await this.prisma.documentVersion.findFirst({
-      where: { id: versionId, documentId: id },
-      include: {
-        content: true,
-        storedFile: {
-          include: { scans: { orderBy: { scannedAt: "desc" }, take: 1 } },
-        },
-      },
-    });
-    if (!source) throw new NotFoundException();
-    if (
-      source.storedFile.purgedAt ||
-      source.storedFile.scans[0]?.status !== "CLEAN"
-    )
-      throw new ConflictException("This version cannot be restored");
     const [restored, event] = await this.prisma.$transaction(async (tx) => {
+      const lock = await tx.document.findFirst({
+        where: { id, deletedAt: null },
+        select: { lockedBy: true, lockExpiresAt: true },
+      });
+      if (!lock) throw new NotFoundException();
+      if (lockedByOther(lock, req.identity.username))
+        throw new ConflictException("Document locked for editing");
+      const source = await tx.documentVersion.findFirst({
+        where: { id: versionId, documentId: id },
+        include: {
+          content: true,
+          storedFile: {
+            include: { scans: { orderBy: { scannedAt: "desc" }, take: 1 } },
+          },
+        },
+      });
+      if (!source) throw new NotFoundException();
+      if (
+        source.storedFile.purgedAt ||
+        source.storedFile.scans[0]?.status !== "CLEAN"
+      )
+        throw new ConflictException("This version cannot be restored");
       const latest = await tx.documentVersion.findFirst({
         where: { documentId: id, locale: source.locale },
         orderBy: { version: "desc" },

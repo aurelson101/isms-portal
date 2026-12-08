@@ -59,6 +59,18 @@ type GedPanel = {
   }>;
 };
 
+type VersionComparison = {
+  previous: { label: string; fileName: string; summary: string | null };
+  current: { label: string; fileName: string; summary: string | null };
+  sameFile: boolean;
+  diff: {
+    equal: boolean;
+    added: string[];
+    removed: string[];
+    truncated: boolean;
+  } | null;
+};
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
@@ -81,6 +93,10 @@ export function DocumentGedPanel({
   onVersionRestored?: () => void;
 }) {
   const t = (fr: string, en: string) => translate(locale, fr, en);
+  const [comparison, setComparison] = useState<{
+    documentId: string;
+    value: VersionComparison;
+  } | null>(null);
   const [panel, setPanel] = useState<GedPanel | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -164,6 +180,8 @@ export function DocumentGedPanel({
     );
 
   const { features } = panel;
+  const compared =
+    comparison?.documentId === documentId ? comparison.value : null;
 
   return (
     <details
@@ -474,6 +492,28 @@ export function DocumentGedPanel({
                         )}
                       </td>
                       <td>
+                        {version.version !== latest.get(version.locale) && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                setComparison({
+                                  documentId,
+                                  value: await request<VersionComparison>(
+                                    `${base}/versions/${version.id}/compare`,
+                                    { cache: "no-store" },
+                                  ),
+                                });
+                              })
+                            }
+                          >
+                            {t(
+                              "Comparer à la version actuelle",
+                              "Compare with current version",
+                            )}
+                          </button>
+                        )}
                         {version.version !== latest.get(version.locale) &&
                           version.clean &&
                           !version.purged && (
@@ -497,6 +537,7 @@ export function DocumentGedPanel({
                                     `${base}/versions/${version.id}/restore`,
                                     { method: "POST", body: "{}" },
                                   );
+                                  setComparison(null);
                                   onVersionRestored?.();
                                 });
                               }}
@@ -510,6 +551,81 @@ export function DocumentGedPanel({
                 </tbody>
               </table>
             </div>
+            {compared && (
+              <section
+                aria-label={t("Comparaison des versions", "Version comparison")}
+              >
+                <h3>{t("Comparaison des versions", "Version comparison")}</h3>
+                <dl>
+                  <dt>
+                    {t("Ancienne version", "Previous version")} ·{" "}
+                    {compared.previous.label}
+                  </dt>
+                  <dd>
+                    {compared.previous.fileName}
+                    {compared.previous.summary &&
+                      ` — ${compared.previous.summary}`}
+                  </dd>
+                  <dt>
+                    {t("Version actuelle", "Current version")} ·{" "}
+                    {compared.current.label}
+                  </dt>
+                  <dd>
+                    {compared.current.fileName}
+                    {compared.current.summary &&
+                      ` — ${compared.current.summary}`}
+                  </dd>
+                </dl>
+                <p>
+                  {compared.sameFile
+                    ? t("Fichiers identiques", "Identical files")
+                    : t("Fichiers différents", "Different files")}
+                </p>
+                {compared.diff ? (
+                  <>
+                    {compared.diff.equal && (
+                      <p>{t("Texte identique", "Identical text")}</p>
+                    )}
+                    {compared.diff.truncated && (
+                      <p>{t("Comparaison partielle", "Partial comparison")}</p>
+                    )}
+                    {(
+                      [
+                        [
+                          compared.diff.removed,
+                          t("Lignes retirées", "Removed lines"),
+                        ],
+                        [
+                          compared.diff.added,
+                          t("Lignes ajoutées", "Added lines"),
+                        ],
+                      ] as const
+                    ).map(([lines, label]) =>
+                      lines.length ? (
+                        <div key={label}>
+                          <h4>{label}</h4>
+                          <ul>
+                            {lines.map((line, index) => (
+                              <li key={index}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null,
+                    )}
+                  </>
+                ) : (
+                  <p>
+                    {t(
+                      "Texte indexé indisponible pour la comparaison.",
+                      "Indexed text is unavailable for comparison.",
+                    )}
+                  </p>
+                )}
+                <button type="button" onClick={() => setComparison(null)}>
+                  {t("Fermer", "Close")}
+                </button>
+              </section>
+            )}
           </details>
         )}
         <DocumentSignShare

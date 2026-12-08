@@ -593,29 +593,99 @@ export class DocumentsController {
       }
       selectedCategoryIds = [...descendants];
     }
+    const sqlCategoryScope = (scopes: typeof spaces) => {
+      const conditions = scopes
+        .filter(({ id }) => requestedSpaceIds.has(id))
+        .map((scope) => {
+          const categories = scope.aclCategories;
+          if (categories === undefined)
+            return Prisma.sql`document."spaceId" = ${scope.id}`;
+          const categoryRules = [
+            ...(scope.aclRoot
+              ? [Prisma.sql`document."categoryId" IS NULL`]
+              : []),
+            ...(categories.length
+              ? [
+                  Prisma.sql`document."categoryId" IN (${Prisma.join(categories)})`,
+                ]
+              : []),
+          ];
+          return categoryRules.length
+            ? Prisma.sql`(document."spaceId" = ${scope.id} AND (${Prisma.join(categoryRules, " OR ")}))`
+            : Prisma.sql`FALSE`;
+        });
+      return conditions.length
+        ? Prisma.sql`(${Prisma.join(conditions, " OR ")})`
+        : Prisma.sql`FALSE`;
+    };
+    const searchScope = q ? sqlCategoryScope(spaces) : Prisma.empty;
+    const manageScope = q
+      ? sqlCategoryScope(
+          permissionEntries
+            .filter(([permission]) =>
+              ["edit", "publish", "archive"].includes(permission),
+            )
+            .flatMap(([, records]) => records),
+        )
+      : Prisma.empty;
+    const previewScope = q
+      ? sqlCategoryScope(spacesByPermission.get("preview")!)
+      : Prisma.empty;
+    const shareScope = activeShareWhere(
+      req.identity.username,
+      new Date(),
+      req.identity.groups,
+    );
+    const recipients =
+      typeof shareScope.recipient === "string"
+        ? [shareScope.recipient]
+        : shareScope.recipient.in;
     const fullTextMatches = q
       ? await this.prisma.$queryRaw<Array<{ documentId: string }>>(Prisma.sql`
-          SELECT DISTINCT "documentId"
-          FROM "DocumentTranslation" translation
-          JOIN "Document" document ON document.id = translation."documentId"
-          WHERE to_tsvector('simple', coalesce(translation."title", '') || ' ' || coalesce(translation."description", ''))
-              @@ websearch_to_tsquery('simple', ${q})
-            OR translation."title" ILIKE ${`%${q}%`}
-            OR coalesce(translation."description", '') ILIKE ${`%${q}%`}
-            OR document.slug ILIKE ${`%${q}%`}
-            OR EXISTS (
-              SELECT 1
-              FROM "DocumentVersion" version
-              JOIN "DocumentVersionContent" content ON content."versionId" = version.id
-              WHERE version."documentId" = document.id
-                AND content."searchVector" @@ websearch_to_tsquery('french', ${q})
-                AND version.version = (
-                  SELECT max(latest.version) FROM "DocumentVersion" latest
-                  WHERE latest."documentId" = version."documentId"
-                    AND latest.locale = version.locale
+          SELECT document.id AS "documentId"
+          FROM "Document" document
+          CROSS JOIN LATERAL (SELECT (
+            document.sensitive AND document.status = 'PUBLISHED'
+            AND EXISTS (
+              SELECT 1 FROM "SensitiveShare" share
+              WHERE share."documentId" = document.id AND share."revokedAt" IS NULL
+                AND (share."expiresAt" IS NULL OR share."expiresAt" > now())
+                AND share.recipient IN (${Prisma.join(recipients)})
+            ) ${space ? Prisma.sql`AND EXISTS (SELECT 1 FROM "DocumentSpace" space WHERE space.id = document."spaceId" AND space.slug = ${space} AND space."deletedAt" IS NULL)` : Prisma.empty}
+          ) AS allowed) named_share
+          WHERE document."deletedAt" IS NULL
+            AND (${managed === "true" ? Prisma.sql`${searchScope} AND ${manageScope}` : Prisma.sql`named_share.allowed OR (${searchScope} AND (document.status = 'PUBLISHED' OR ${manageScope}))`})
+            AND (NOT document.sensitive OR ${manageScope} OR named_share.allowed)
+            ${selectedCategoryIds?.length ? Prisma.sql`AND document."categoryId" IN (${Prisma.join(selectedCategoryIds)})` : Prisma.empty}
+            ${selectedStatus ? Prisma.sql`AND document.status::text = ${selectedStatus}` : Prisma.empty}
+            AND (
+              document.slug ILIKE ${`%${q}%`}
+              OR EXISTS (
+                SELECT 1 FROM "DocumentTranslation" translation
+                WHERE translation."documentId" = document.id AND (
+                  to_tsvector('simple', coalesce(translation."title", '') || ' ' || coalesce(translation."description", ''))
+                    @@ websearch_to_tsquery('simple', ${q})
+                  OR translation."title" ILIKE ${`%${q}%`}
+                  OR coalesce(translation."description", '') ILIKE ${`%${q}%`}
                 )
+              )
+              OR ((named_share.allowed OR ${previewScope}) AND EXISTS (
+                SELECT 1
+                FROM "DocumentVersion" version
+                JOIN "DocumentVersionContent" content ON content."versionId" = version.id
+                JOIN "StoredFile" file ON file.id = version."storedFileId"
+                WHERE version."documentId" = document.id AND content.status = 'DONE' AND file."purgedAt" IS NULL
+                  AND (SELECT scan.status FROM "AntivirusScan" scan WHERE scan."storedFileId" = file.id ORDER BY scan."scannedAt" DESC LIMIT 1) = 'CLEAN'
+                  ${selectedLocale ? Prisma.sql`AND version.locale = ${selectedLocale}` : Prisma.empty}
+                  AND content."searchVector" @@ websearch_to_tsquery('french', ${q})
+                  AND version.version = (
+                    SELECT max(latest.version) FROM "DocumentVersion" latest
+                    WHERE latest."documentId" = version."documentId" AND latest.locale = version.locale
+                  )
+              ))
+              OR EXISTS (SELECT 1 FROM jsonb_each_text(CASE WHEN jsonb_typeof(document.metadata) = 'object' THEN document.metadata ELSE '{}'::jsonb END) AS field WHERE field.key ILIKE ${`%${q}%`} OR field.value ILIKE ${`%${q}%`})
             )
-            OR EXISTS (SELECT 1 FROM jsonb_each_text(document.metadata) AS field WHERE field.key ILIKE ${`%${q}%`} OR field.value ILIKE ${`%${q}%`})
+          ORDER BY document."updatedAt" DESC, document.id
           LIMIT 500
         `)
       : [];

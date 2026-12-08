@@ -11,6 +11,8 @@ import {
   Query,
   Req,
 } from "@nestjs/common";
+import { request as httpsRequest } from "node:https";
+import { resolve4 } from "node:dns/promises";
 import { Prisma } from "@prisma/client";
 import { Type } from "class-transformer";
 import {
@@ -60,6 +62,66 @@ class ReminderSettingsDto {
   @IsInt() @Min(0) @Max(365) leadDays!: number;
   @IsInt() @Min(0) @Max(365) overdueDays!: number;
   @IsInt() @Min(0) @Max(365) publicationRepeatDays!: number;
+}
+
+const sharePointHost = /^[a-z0-9][a-z0-9-]*\.sharepoint\.com$/i;
+
+async function checkSharePointLink(value: string) {
+  try {
+    const url = new URL(value);
+    if (!sharePointHost.test(url.hostname)) return "unsupported";
+    if (url.protocol !== "https:" || url.port || url.username || url.password)
+      return "invalid";
+    const deadline = AbortSignal.timeout(4500);
+    // Pin the request to a public IPv4 address. Do not follow redirects or send credentials.
+    const addresses = await Promise.race([
+      resolve4(url.hostname),
+      new Promise<never>((_, reject) =>
+        deadline.addEventListener("abort", () => reject(deadline.reason), {
+          once: true,
+        }),
+      ),
+    ]);
+    const address = addresses.find((ip) => {
+      const [a, b, c] = ip.split(".").map(Number);
+      return (
+        a > 0 &&
+        a < 224 &&
+        ![10, 127].includes(a) &&
+        !(a === 100 && b >= 64 && b < 128) &&
+        !(a === 169 && b === 254) &&
+        !(a === 172 && b >= 16 && b < 32) &&
+        !(a === 192 && (b === 168 || (b === 0 && c <= 2))) &&
+        !(a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) &&
+        !(a === 203 && b === 0 && c === 113)
+      );
+    });
+    if (!address) return "unverified";
+    const status = await new Promise<number>((resolve, reject) => {
+      const request = httpsRequest(
+        url,
+        {
+          method: "HEAD",
+          signal: deadline,
+          agent: false,
+          family: 4,
+          lookup: (_host, _options, callback) => callback(null, address, 4),
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode ?? 0);
+        },
+      );
+      request.once("error", reject);
+      request.end();
+    });
+    if (status === 404 || status === 410) return "missing";
+    if (status === 401 || status === 403 || (status >= 300 && status < 400))
+      return "restricted";
+    return status >= 200 && status < 300 ? "reachable" : "unverified";
+  } catch {
+    return "unverified";
+  }
 }
 
 @Controller("documents")
@@ -407,6 +469,45 @@ export class DocumentManagementController {
       examined,
       remaining: Math.max(0, total - examined),
     };
+  }
+
+  @Post("quality/sharepoint-links")
+  async sharePointLinks(
+    @Req() req: IsmsRequest,
+    @Query("after") after?: string,
+  ) {
+    const scopes = await this.authorization.permittedSpaces(
+      req.identity.groups,
+      "edit",
+    );
+    const limit = 8;
+    const documents = await this.prisma.document.findMany({
+      where: {
+        deletedAt: null,
+        AND: [categoryDocumentWhere(scopes)],
+        externalUrl: { contains: ".sharepoint.com", mode: "insensitive" },
+        ...(after ? { id: { gt: after.slice(0, 100) } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take: limit + 1,
+      select: {
+        id: true,
+        externalUrl: true,
+        translations: {
+          orderBy: { locale: "asc" },
+          take: 1,
+          select: { title: true },
+        },
+      },
+    });
+    const items = await Promise.all(
+      documents.slice(0, limit).map(async (document) => ({
+        id: document.id,
+        title: document.translations[0]?.title ?? document.id,
+        status: await checkSharePointLink(document.externalUrl!),
+      })),
+    );
+    return { items, next: documents.length > limit ? items.at(-1)!.id : null };
   }
 
   @AdminOnly()

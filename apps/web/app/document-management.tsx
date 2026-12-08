@@ -427,6 +427,21 @@ type Reminders = {
   overdueDays: number;
   publicationRepeatDays: number;
 };
+type SharePointReport = {
+  items: {
+    id: string;
+    title: string;
+    status:
+      | "reachable"
+      | "restricted"
+      | "missing"
+      | "invalid"
+      | "unsupported"
+      | "unverified";
+  }[];
+  next: string | null;
+};
+
 export function DocumentQuality({
   locale,
   admin = false,
@@ -434,6 +449,66 @@ export function DocumentQuality({
   locale: Locale;
   admin?: boolean;
 }) {
+  const [sharePoint, setSharePoint] = useState<SharePointReport | null>(null);
+  const [checking, setChecking] = useState(false);
+  const labels = {
+    fr: [
+      "Contrôler les liens SharePoint",
+      "Suivants",
+      "Accessible",
+      "Connexion ou droits requis",
+      "Introuvable ou expiré",
+      "URL invalide",
+      "Hôte non pris en charge",
+      "Non vérifié",
+      "Aucun lien SharePoint",
+      "Le contrôle confirme la réponse du service. L’accès au contenu dépend de vos droits SharePoint.",
+    ],
+    en: [
+      "Check SharePoint links",
+      "Next",
+      "Reachable",
+      "Sign-in or permissions required",
+      "Missing or expired",
+      "Invalid URL",
+      "Unsupported host",
+      "Unverified",
+      "No SharePoint links",
+      "The check reports the service response. Access to the content depends on SharePoint permissions.",
+    ],
+    es: [
+      "Comprobar enlaces de SharePoint",
+      "Siguientes",
+      "Accesible",
+      "Requiere inicio de sesión o permisos",
+      "No encontrado o caducado",
+      "URL no válida",
+      "Host no compatible",
+      "Sin verificar",
+      "No hay enlaces de SharePoint",
+      "La prueba muestra la respuesta del servicio. El acceso al contenido depende de los permisos de SharePoint.",
+    ],
+    sk: [
+      "Skontrolovať odkazy SharePoint",
+      "Ďalšie",
+      "Dostupný",
+      "Vyžaduje prihlásenie alebo oprávnenia",
+      "Nenájdený alebo vypršaný",
+      "Neplatná URL",
+      "Nepodporovaný hostiteľ",
+      "Neoverený",
+      "Žiadne odkazy SharePoint",
+      "Kontrola zobrazuje odpoveď služby. Prístup k obsahu závisí od oprávnení SharePoint.",
+    ],
+  }[locale];
+  const statuses = {
+    reachable: labels[2],
+    restricted: labels[3],
+    missing: labels[4],
+    invalid: labels[5],
+    unsupported: labels[6],
+    unverified: labels[7],
+  };
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -441,6 +516,22 @@ export function DocumentQuality({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const checkLinks = async (after?: string) => {
+    setChecking(true);
+    setError("");
+    try {
+      setSharePoint(
+        await request<SharePointReport>(
+          `/api/documents/quality/sharepoint-links${after ? `?after=${encodeURIComponent(after)}` : ""}`,
+          {},
+        ),
+      );
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  };
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -497,6 +588,40 @@ export function DocumentQuality({
           ))}
         </dl>
       )}
+      <div>
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => void checkLinks()}
+        >
+          {labels[0]}
+        </button>
+        {sharePoint && (
+          <div aria-live="polite">
+            <p>{labels[9]}</p>
+            {sharePoint.items.length ? (
+              <ul>
+                {sharePoint.items.map(({ id, title, status }) => (
+                  <li key={id}>
+                    {title} — {statuses[status]}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{labels[8]}</p>
+            )}
+            {sharePoint.next && (
+              <button
+                type="button"
+                disabled={checking}
+                onClick={() => void checkLinks(sharePoint.next ?? undefined)}
+              >
+                {labels[1]}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       {admin && (
         <button
           type="button"
