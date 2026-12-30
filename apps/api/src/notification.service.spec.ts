@@ -16,7 +16,11 @@ afterAll(() => {
 
 function setup() {
   const prisma = {
-    applicationSetting: { findUnique: vi.fn().mockResolvedValue({ value: { enabled: true, recipient: "helpdesk@example.com" } }) },
+    applicationSetting: {
+      findUnique: vi.fn().mockResolvedValue({
+        value: { enabled: true, recipient: "helpdesk@example.com" },
+      }),
+    },
     documentReview: {
       findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -159,9 +163,7 @@ describe("Notification routing", () => {
       };
       await h.service.process({ data, updateData: vi.fn() } as never);
       const tickets = h.alerts.sendPreferredTo.mock.calls.filter((call) =>
-        (call as unknown as string[][])[0].includes(
-          "helpdesk@example.com",
-        ),
+        (call as unknown as string[][])[0].includes("helpdesk@example.com"),
       );
       expect(tickets).toHaveLength(status === "APPROVED" ? 1 : 0);
       if (status === "APPROVED") {

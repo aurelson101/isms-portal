@@ -8,7 +8,7 @@ export function matchesSearch(value: string, query: string) {
     .split(/\s+/u)
     .every((word) => text.includes(word));
 }
-export function hasAnswer(answer: string | string[]) {
+function hasAnswer(answer: string | string[]) {
   return Array.isArray(answer) ? answer.length > 0 : answer.trim().length > 0;
 }
 export function questionStats(question: Question, results: Results) {
