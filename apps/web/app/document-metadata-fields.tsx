@@ -135,7 +135,9 @@ export function CustomMetadataFields({
       ),
   );
   const themeLabels = ["Thème", "Theme", "Tema", "Téma"];
-  const key = themeLabels.some((label) => normalized(label) === normalized(name))
+  const key = themeLabels.some(
+    (label) => normalized(label) === normalized(name),
+  )
     ? "ged.theme"
     : name.trim();
   const pendingMessage = t(

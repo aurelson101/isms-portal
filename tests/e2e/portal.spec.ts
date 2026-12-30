@@ -512,19 +512,26 @@ test("grid and list views apply to spaces and global searches", async ({
   const search = page.getByRole("textbox", {
     name: /Rechercher une politique/,
   });
-  await search.fill("VPN");
+  // The search stays in the current space: use a term that matches one of its documents.
+  await search.fill("incident");
   await search.press("Enter");
-  await expect(page).toHaveURL(/q=VPN/);
+  await expect(page).toHaveURL(/q=incident/);
   await expect(page.locator(".documents")).toHaveClass(/document-grid/);
   await expect(
     page.getByRole("heading", { name: "Résultats de recherche" }),
   ).toBeVisible();
+  await expect(page.locator(".documents")).toContainText(
+    "Procédure de signalement",
+  );
 
   await page.reload();
   await expect(page.locator(".documents")).toHaveClass(/document-grid/);
   await expect(
     page.getByRole("heading", { name: "Résultats de recherche" }),
   ).toBeVisible();
+  await expect(page.locator(".documents")).toContainText(
+    "Procédure de signalement",
+  );
 });
 
 test("slash focuses the document search without affecting form fields", async ({

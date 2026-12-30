@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 
-export const formLocales = ["fr", "en", "es", "sk"] as const;
+const formLocales = ["fr", "en", "es", "sk"] as const;
 export type FormLocale = (typeof formLocales)[number];
 export type Question = {
   id: string;
@@ -263,7 +263,7 @@ export function grade(c: FormContent, value: unknown) {
   };
 }
 
-export function visibleQuestions(
+function visibleQuestions(
   questions: Question[],
   answers: Record<string, unknown>,
 ) {

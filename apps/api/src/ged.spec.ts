@@ -317,14 +317,12 @@ describe("version comparison", () => {
     const controller = new GedDocumentsController(
       {
         document: {
-          findFirst: vi
-            .fn()
-            .mockResolvedValue({
-              id: "doc",
-              spaceId: "space",
-              categoryId: null,
-              status: "PUBLISHED",
-            }),
+          findFirst: vi.fn().mockResolvedValue({
+            id: "doc",
+            spaceId: "space",
+            categoryId: null,
+            status: "PUBLISHED",
+          }),
         },
         documentVersion: { findFirst: versions },
       } as never,
@@ -349,15 +347,13 @@ describe("version comparison", () => {
         scans: [{ status: "CLEAN" }],
       },
     };
-    versions
-      .mockResolvedValueOnce(older)
-      .mockResolvedValueOnce({
-        ...older,
-        version: 2,
-        versionMajor: 2,
-        content: { status: "DONE", text: "same\nnew" },
-        storedFile: { ...older.storedFile, sha256: "after" },
-      });
+    versions.mockResolvedValueOnce(older).mockResolvedValueOnce({
+      ...older,
+      version: 2,
+      versionMajor: 2,
+      content: { status: "DONE", text: "same\nnew" },
+      storedFile: { ...older.storedFile, sha256: "after" },
+    });
     await expect(
       controller.compareVersion(req, "doc", "older"),
     ).resolves.toMatchObject({
