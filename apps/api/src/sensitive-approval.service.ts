@@ -12,7 +12,7 @@ export const requiresIndependentApproval = (
     ["ADMIN_ACCOUNT", "ADMIN_DIRECTORY_GROUP"].includes(targetType)
   );
 
-export const APPROVAL_VALIDITY_DAYS = 7;
+const APPROVAL_VALIDITY_DAYS = 7;
 const validityMs = APPROVAL_VALIDITY_DAYS * 24 * 60 * 60 * 1000;
 
 // An approval that is not used within the validity period has to be requested again.
