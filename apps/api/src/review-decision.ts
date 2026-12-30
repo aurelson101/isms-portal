@@ -102,7 +102,6 @@ export async function recordReviewDecision(
         },
       });
     }
-    return { review, archived };
     return { review, archived, superseded: false };
   });
   // Thrown after the commit so that the replacement review is kept.
