@@ -9,6 +9,8 @@ import { useBranding } from "../branding";
 import { getPortalIdentity } from "../auth-session";
 import type { Locale } from "../i18n/locale";
 import "./approvals.css";
+import RequestedChange from "./requested-change";
+import ApprovalValidity from "./approval-validity";
 
 type Item = {
   id: string;
@@ -17,6 +19,8 @@ type Item = {
   targetId: string;
   requestedBy: string;
   reason: string;
+  details?: string | null;
+  expiresAt?: string | null;
   status: string;
   approvedBy: string | null;
   approvedAt: string | null;
@@ -734,6 +738,9 @@ export default function ApprovalsPanel({
                     : `${item.targetType.replace(/_/gu, " ")}: ${item.targetId}`}
                 </span>
                 <p>{item.reason}</p>
+                {item.details && (
+                  <RequestedChange details={item.details} locale={locale} />
+                )}
                 {item.dueAt && (
                   <small className="approval-due">
                     {t.due}: {date(item.dueAt)}
@@ -776,6 +783,7 @@ export default function ApprovalsPanel({
                     {item.approvedAt && ` · ${date(item.approvedAt)}`}
                   </p>
                 )}
+                <ApprovalValidity expiresAt={item.expiresAt} locale={locale} />
                 {isPending(item.status) &&
                   item.dueAt &&
                   new Date(item.dueAt).getTime() < now && (

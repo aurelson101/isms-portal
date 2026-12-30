@@ -12,6 +12,22 @@ export const requiresIndependentApproval = (
     ["ADMIN_ACCOUNT", "ADMIN_DIRECTORY_GROUP"].includes(targetType)
   );
 
+const APPROVAL_VALIDITY_DAYS = 7;
+const validityMs = APPROVAL_VALIDITY_DAYS * 24 * 60 * 60 * 1000;
+
+// An approval that is not used within the validity period has to be requested again.
+export const withExpiry = <
+  T extends { status: string; approvedAt: Date | null },
+>(
+  approval: T,
+) => ({
+  ...approval,
+  expiresAt:
+    approval.status === "APPROVED" && approval.approvedAt
+      ? new Date(approval.approvedAt.getTime() + validityMs)
+      : null,
+});
+
 @Injectable()
 export class SensitiveApprovalService {
   constructor(
@@ -84,6 +100,7 @@ export class SensitiveApprovalService {
     targetType: string,
     targetId: string,
     reason: string,
+    details: string | null = null,
   ) {
     if (!requiresIndependentApproval(operation, targetType)) return "";
     if (operation === "BROAD_PRIVILEGE") {
@@ -98,8 +115,10 @@ export class SensitiveApprovalService {
         operation,
         targetType,
         targetId,
+        details,
         requestedBy: req.identity.username,
         status: "APPROVED",
+        approvedAt: { gte: new Date(Date.now() - validityMs) },
       },
       orderBy: { approvedAt: "desc" },
     });
@@ -109,6 +128,7 @@ export class SensitiveApprovalService {
         operation,
         targetType,
         targetId,
+        details,
         requestedBy: req.identity.username,
         status: "PENDING",
       },
@@ -122,6 +142,7 @@ export class SensitiveApprovalService {
           targetId,
           requestedBy: req.identity.username,
           reason,
+          details,
         },
       }));
     if (!pending) await this.notifyApprovers(approval);

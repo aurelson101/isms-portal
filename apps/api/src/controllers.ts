@@ -2233,6 +2233,7 @@ export class DocumentsController {
     });
     const safeName =
       basename(storedFile.originalName.replaceAll("\\", "/")).replace(
+        // eslint-disable-next-line no-control-regex -- control characters are what we strip
         /[\x00-\x1f\x7f]/gu,
         "_",
       ) || "document";

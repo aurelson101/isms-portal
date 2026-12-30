@@ -100,6 +100,18 @@ durable database objects with requestor, decision, comment, timestamps and
 audit events. The requester cannot approve their own review. Mail recipients
 are resolved from AD mail attributes, with empty addresses excluded.
 
+A retention change to an existing policy is approved for its exact values
+(retention date, legal hold and reason), stored in `details` and shown to the
+approver. Submitting any other value opens a new request. Approvals that were
+granted but not used before this column existed no longer authorize a
+retention change and have to be requested again.
+
+An approval must be used within 7 days of the decision
+(`APPROVAL_VALIDITY_DAYS`). After that the operation opens a new request; the
+old record keeps its `APPROVED` status and the screens show it as expired.
+This applies to every operation that goes through `SensitiveApprovalService`,
+including approvals granted before this rule.
+
 ### Notification routing
 
 - Published documents and published new versions: readers granted by ACLs.

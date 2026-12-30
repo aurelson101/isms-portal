@@ -25,6 +25,7 @@ import { AuditService } from "./audit.service";
 import {
   SensitiveApprovalService,
   requiresIndependentApproval,
+  withExpiry,
 } from "./sensitive-approval.service";
 import {
   AccessCertificationDto,
@@ -372,11 +373,12 @@ export class GovernanceController {
   }
 
   @Get("sensitive-approvals")
-  sensitiveApprovals() {
-    return this.prisma.sensitiveOperationApproval.findMany({
+  async sensitiveApprovals() {
+    const approvals = await this.prisma.sensitiveOperationApproval.findMany({
       orderBy: { createdAt: "desc" },
       take: 300,
     });
+    return approvals.map(withExpiry);
   }
 
   @Post("sensitive-approvals")
@@ -888,6 +890,11 @@ export class GovernanceController {
           "DOCUMENT",
           body.documentId,
           body.reason.trim(),
+          JSON.stringify({
+            retentionUntil: retentionUntil?.toISOString() ?? null,
+            legalHold: body.legalHold,
+            reason: body.reason.trim(),
+          }),
         )
       : "";
     const policy = await this.prisma.retentionPolicy.upsert({

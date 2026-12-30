@@ -430,6 +430,7 @@ model SensitiveOperationApproval {
   targetId    String
   requestedBy String
   reason      String
+  details     String? // exact change being approved; an approval only authorizes these values
   status      String    @default("PENDING")
   approvedBy  String?
   approvedAt  DateTime?

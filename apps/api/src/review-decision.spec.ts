@@ -15,7 +15,11 @@ describe("review decisions", () => {
         }),
       },
       document: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-      documentVersion: { update: vi.fn() },
+      documentVersion: {
+        update: vi.fn(),
+        findUnique: vi.fn().mockResolvedValue({ locale: "en" }),
+        findFirst: vi.fn().mockResolvedValue({ id: "version" }),
+      },
     };
     const prisma = { $transaction: vi.fn((callback) => callback(tx)) };
     const result = await recordReviewDecision(
@@ -55,7 +59,11 @@ describe("review decisions", () => {
           }),
         },
         document: { updateMany: vi.fn() },
-        documentVersion: { update: vi.fn().mockResolvedValue({}) },
+        documentVersion: {
+          update: vi.fn().mockResolvedValue({}),
+          findUnique: vi.fn().mockResolvedValue({ locale: "en" }),
+          findFirst: vi.fn().mockResolvedValue({ id: "version" }),
+        },
       };
       const prisma = { $transaction: vi.fn((callback) => callback(tx)) };
       const result = await recordReviewDecision(
@@ -84,6 +92,50 @@ describe("review decisions", () => {
         annualReviewReminderAt: null,
         annualReviewOverdueAt: null,
       });
+    },
+  );
+
+  it.each(["APPROVED", "REJECTED"] as const)(
+    "does not record %s on a version that has been replaced",
+    async (status) => {
+      const tx = {
+        documentReview: {
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findUniqueOrThrow: vi.fn().mockResolvedValue({
+            id: "review",
+            versionId: "v1",
+            approver: "boss",
+          }),
+          update: vi.fn(),
+          create: vi.fn(),
+        },
+        document: { updateMany: vi.fn() },
+        documentVersion: {
+          findUnique: vi.fn().mockResolvedValue({ locale: "en" }),
+          findFirst: vi.fn().mockResolvedValue({ id: "v2" }),
+          update: vi.fn(),
+        },
+      };
+      const prisma = { $transaction: vi.fn((callback) => callback(tx)) };
+      await expect(
+        recordReviewDecision(
+          prisma as never,
+          "review",
+          "doc",
+          { status, comment: "Checked" },
+          "moderator",
+        ),
+      ).rejects.toThrow("newer version");
+      expect(tx.documentReview.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: "CANCELLED" }),
+        }),
+      );
+      expect(tx.documentReview.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ versionId: "v2", approver: "boss" }),
+      });
+      expect(tx.document.updateMany).not.toHaveBeenCalled();
+      expect(tx.documentVersion.update).not.toHaveBeenCalled();
     },
   );
 });
