@@ -197,6 +197,7 @@ for (const width of [390, 1440]) {
       Reference: "POL-002",
       "ged.documentType": "procedure",
       "ged.owner": "Quality",
+      "ged.theme": "",
       "ged.keywords": "compliance, security",
       "ged.reviewDate": "2028-02-29",
     });

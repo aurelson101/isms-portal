@@ -631,7 +631,7 @@ for (const width of [320, 768, 1440, 1920, 2560, 3440, 3840, 5120]) {
         await expect(navigation).toBeVisible();
         await expect(toggle).toBeHidden();
       }
-      await expect(navigation.locator("a")).toHaveCount(5);
+      await expect(navigation.locator("a")).toHaveCount(7);
       const back = page.locator(".moderator-shell > aside .back-link");
       await expect(back).toHaveAttribute("href", "/explorer");
       await expect(back).toHaveCSS("text-decoration-line", "none");
