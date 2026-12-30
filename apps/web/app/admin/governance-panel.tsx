@@ -1,6 +1,8 @@
 "use client";
 
 import { localizedPair, translate } from "../i18n/translate";
+import RequestedChange from "../approvals/requested-change";
+import ApprovalValidity from "../approvals/approval-validity";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Icon } from "../icons";
@@ -110,6 +112,8 @@ type SensitiveApproval = {
   targetId: string;
   requestedBy: string;
   reason: string;
+  details?: string | null;
+  expiresAt?: string | null;
   status: string;
   approvedBy: string | null;
 };
@@ -855,9 +859,13 @@ function KpiSection({
               {approval.targetType} · {approval.targetId}
             </span>
             <p>{approval.reason}</p>
+            {approval.details && (
+              <RequestedChange details={approval.details} locale={locale} />
+            )}
             <small>
               {approval.requestedBy} · {statusLabel(locale, approval.status)}
             </small>
+            <ApprovalValidity expiresAt={approval.expiresAt} locale={locale} />
             {approval.status === "PENDING" && (
               <div className="button-row">
                 {(["APPROVED", "REJECTED"] as const).map((status) => (

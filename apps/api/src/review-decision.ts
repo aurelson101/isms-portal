@@ -10,7 +10,7 @@ export async function recordReviewDecision(
   body: ReviewDecisionDto,
   actor: string,
 ) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const closed = body.status !== "IN_REVIEW";
     const decidedAt = closed ? new Date() : null;
     const changed = await tx.documentReview.updateMany({
@@ -25,6 +25,43 @@ export async function recordReviewDecision(
     if (changed.count !== 1)
       throw new ConflictException("Review already closed");
     const review = await tx.documentReview.findUniqueOrThrow({ where: { id } });
+    // A decision applies to the version that was examined. If a newer one
+    // exists, close this review and open one for the current version.
+    if (closed && review.versionId) {
+      const reviewed = await tx.documentVersion.findUnique({
+        where: { id: review.versionId },
+        select: { locale: true },
+      });
+      const latest = reviewed
+        ? await tx.documentVersion.findFirst({
+            where: { documentId, locale: reviewed.locale },
+            orderBy: { version: "desc" },
+            select: { id: true },
+          })
+        : null;
+      if (latest && latest.id !== review.versionId) {
+        await tx.documentReview.update({
+          where: { id },
+          data: {
+            status: "CANCELLED",
+            decisionComment: "Superseded by a newer version",
+          },
+        });
+        await tx.documentReview.create({
+          data: {
+            documentId,
+            versionId: latest.id,
+            owner: review.owner,
+            reviewer: review.reviewer,
+            approver: review.approver,
+            dueAt: review.dueAt,
+            automaticAnnual: review.automaticAnnual,
+            automaticPublication: review.automaticPublication,
+          },
+        });
+        return { review, archived: false, superseded: true };
+      }
+    }
     let archived = false;
     if (body.status === "REJECTED") {
       const result = await tx.document.updateMany({
@@ -66,5 +103,12 @@ export async function recordReviewDecision(
       });
     }
     return { review, archived };
+    return { review, archived, superseded: false };
   });
+  // Thrown after the commit so that the replacement review is kept.
+  if (result.superseded)
+    throw new ConflictException(
+      "A newer version exists: a new review has been opened for it",
+    );
+  return { review: result.review, archived: result.archived };
 }

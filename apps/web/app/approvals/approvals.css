@@ -568,3 +568,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+.approval-requested {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.approval-requested dd {
+  margin: 0;
+}

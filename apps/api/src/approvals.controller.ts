@@ -15,7 +15,10 @@ import { AuditService } from "./audit.service";
 import { PrismaService } from "./prisma.service";
 import { ApproverOnly } from "./security";
 import { isAdminIdentity, isModeratorIdentity } from "./security";
-import { requiresIndependentApproval } from "./sensitive-approval.service";
+import {
+  requiresIndependentApproval,
+  withExpiry,
+} from "./sensitive-approval.service";
 import { ReviewDecisionDto } from "./governance.dto";
 import type { IsmsRequest } from "./types";
 import { recordReviewDecision } from "./review-decision";
@@ -68,7 +71,7 @@ export class ApprovalsController {
       take: 300,
     });
     return approvals.map((item) => ({
-      ...item,
+      ...withExpiry(item),
       canDecide:
         !requiresIndependentApproval(item.operation, item.targetType) ||
         item.requestedBy.toLowerCase() !== req.identity.username.toLowerCase(),

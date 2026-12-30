@@ -339,6 +339,7 @@ export class FormsService {
   }
   async createCampaign(id: string, rawName: unknown) {
     const name = typeof rawName === "string" ? rawName.trim() : "";
+    // eslint-disable-next-line no-control-regex -- control characters are what we refuse
     if (!name || name.length > 100 || /[\u0000-\u001f\u007f]/u.test(name))
       throw new BadRequestException("Invalid campaign name");
     const form = await this.read(id);
